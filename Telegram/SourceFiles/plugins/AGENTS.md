@@ -36,7 +36,8 @@ behaves exactly like upstream.
   destroyed, so the event carries the message text. Everything it cannot name
   is ignored.
 
-`REFERENCE.md` documents every type, method and seam of the engine.
+`docs/REFERENCE.md` documents every type, method and seam of the engine, and
+`docs/README.md` is the plugin author's contract.
 
 ## Invariants
 
@@ -66,11 +67,12 @@ behaves exactly like upstream.
    plugins; `api/api_updates.cpp` calls `Plugins::ObserveUpdate`;
    `data/data_session.cpp` calls `Plugins::ObserveDeleted`; the two
    `sendTextWithTags` in `history/` call `Plugins::ApplyComposeHook`.
-4. Extend `examples/` and the hook table in `README.md`.
+4. Extend `examples/` and the hook table in `docs/README.md`.
 
 ## Porting to a new Telegram version
 
-The seams are listed in `README.md` and are the whole version-bound surface.
+The seams are listed in `docs/README.md` and are the whole version-bound
+surface.
 When an upstream change breaks one, fix the seam, not the runtime: the
 manifest, the Lua API and installed plugins do not change. Keep the list short
 and prefer one seam in a central trace over several in feature code.
