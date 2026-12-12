@@ -7,16 +7,88 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "plugins/plugin_events.h"
 
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSaveFile>
 
 #include "base/basic_types.h"
 #include "data/data_types.h"
 #include "history/history_item.h"
+#include "settings.h"
 #include "plugins/plugin_host.h"
 
 namespace Plugins {
 namespace {
+
+using ArchiveKey = std::pair<int, PeerId>;
+using ArchiveMap = base::flat_map<
+	ArchiveKey,
+	base::flat_map<MsgId, ArchivedDeletion>>;
+
+ArchiveMap gArchive;
+bool gArchiveLoaded = false;
+
+[[nodiscard]] QString ArchivePath() {
+	return cWorkingDir() + u"plugins/deleted.json"_q;
+}
+
+void LoadArchive() {
+	if (gArchiveLoaded) {
+		return;
+	}
+	gArchiveLoaded = true;
+	auto file = QFile(ArchivePath());
+	if (!file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto document = QJsonDocument::fromJson(file.readAll());
+	if (!document.isArray()) {
+		return;
+	}
+	for (const auto &value : document.array()) {
+		const auto record = value.toObject();
+		const auto account = record.value(u"account"_q).toInt();
+		const auto peer = PeerId(record.value(u"peer"_q).toVariant().toULongLong());
+		const auto id = MsgId(record.value(u"id"_q).toVariant().toULongLong());
+		if (!id || !peer) {
+			continue;
+		}
+		gArchive[{ account, peer }][id] = ArchivedDeletion{
+			.id = id,
+			.date = TimeId(record.value(u"date"_q).toInt()),
+			.text = record.value(u"text"_q).toString(),
+		};
+	}
+}
+
+void SaveArchive() {
+	auto array = QJsonArray();
+	for (const auto &[key, records] : gArchive) {
+		for (const auto &[id, record] : records) {
+			auto object = QJsonObject();
+			object.insert(u"account"_q, key.first);
+			object.insert(
+				u"peer"_q,
+				QString::number(qulonglong(key.second.value)));
+			object.insert(u"id"_q, QString::number(qulonglong(id.bare)));
+			object.insert(u"date"_q, int(record.date));
+			object.insert(u"text"_q, record.text);
+			array.append(object);
+		}
+	}
+	QDir().mkpath(QFileInfo(ArchivePath()).absolutePath());
+	auto file = QSaveFile(ArchivePath());
+	if (!file.open(QIODevice::WriteOnly)) {
+		return;
+	}
+	const auto bytes = QJsonDocument(array).toJson(QJsonDocument::Indented);
+	file.write(bytes);
+	file.commit();
+}
 
 [[nodiscard]] QString RequestMethod(mtpTypeId type) {
 	switch (type) {
@@ -141,6 +213,35 @@ bool ShouldKeepDeleted(int account, not_null<HistoryItem*> item) {
 	event.type = u"message_deleted"_q;
 	event.data.insert(u"items"_q, QJsonArray{ record });
 	return host->keepDeleted(event);
+}
+
+void ArchiveDeleted(
+		int account,
+		PeerId peer,
+		MsgId id,
+		TimeId date,
+		const QString &text) {
+	LoadArchive();
+	gArchive[{ account, peer }][id] = ArchivedDeletion{
+		.id = id,
+		.date = date,
+		.text = text,
+	};
+	SaveArchive();
+}
+
+std::vector<ArchivedDeletion> ArchivedDeletions(int account, PeerId peer) {
+	LoadArchive();
+	auto result = std::vector<ArchivedDeletion>();
+	const auto i = gArchive.find({ account, peer });
+	if (i == end(gArchive)) {
+		return result;
+	}
+	result.reserve(i->second.size());
+	for (const auto &[id, record] : i->second) {
+		result.push_back(record);
+	}
+	return result;
 }
 
 ComposeResult ApplyComposeHook(int account, const QString &text) {

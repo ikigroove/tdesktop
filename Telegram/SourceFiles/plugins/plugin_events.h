@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/basic_types.h"
 #include "mtproto/core_types.h"
 #include "scheme.h"
+#include "data/data_types.h"
 
 #include <vector>
 
@@ -32,6 +33,22 @@ struct ComposeResult {
 	bool changed = false;
 	bool cancelled = false;
 };
+
+struct ArchivedDeletion {
+	MsgId id;
+	TimeId date = 0;
+	QString text;
+};
+
+void ArchiveDeleted(
+	int account,
+	PeerId peer,
+	MsgId id,
+	TimeId date,
+	const QString &text);
+[[nodiscard]] std::vector<ArchivedDeletion> ArchivedDeletions(
+	int account,
+	PeerId peer);
 
 [[nodiscard]] ComposeResult ApplyComposeHook(
 	int account,

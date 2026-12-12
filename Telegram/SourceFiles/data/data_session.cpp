@@ -3446,6 +3446,13 @@ void Session::processMessagesDeleted(
 	}
 	for (const auto &item : toKeep) {
 		item->setDeletedLocally();
+		const auto id = item->fullId();
+		Plugins::ArchiveDeleted(
+			_session->account().index(),
+			id.peer,
+			id.msg,
+			item->date(),
+			item->originalText().text);
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
@@ -3485,6 +3492,13 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 	}
 	for (const auto &item : toKeep) {
 		item->setDeletedLocally();
+		const auto id = item->fullId();
+		Plugins::ArchiveDeleted(
+			_session->account().index(),
+			id.peer,
+			id.msg,
+			item->date(),
+			item->originalText().text);
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);

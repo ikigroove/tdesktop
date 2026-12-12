@@ -1081,6 +1081,13 @@ void Histories::deleteMessages(const MessageIdsList &ids, bool revoke) {
 		_owner->notifyItemsAboutToBeDestroyed(toDestroy);
 		for (const auto &item : toKeep) {
 			item->setDeletedLocally();
+			const auto id = item->fullId();
+			Plugins::ArchiveDeleted(
+				session().account().index(),
+				id.peer,
+				id.msg,
+				item->date(),
+				item->originalText().text);
 		}
 		for (const auto &item : toDestroy) {
 			const auto history = item->history();
