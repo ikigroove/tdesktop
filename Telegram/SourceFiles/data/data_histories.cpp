@@ -33,7 +33,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h"
 #include "iv/iv_rich_page.h"
+#include "main/main_account.h"
 #include "main/main_session.h"
+#include "plugins/plugin_events.h"
 #include "window/notifications_manager.h"
 
 namespace Data {
@@ -783,7 +785,12 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 			return session().api().request(MTPchannels_ReadHistory(
 				channel->inputChannel(),
 				MTP_int(tillId)
-			)).done(finished).fail(finished).send();
+			)).done(finished).fail([=](const MTP::Error &error) {
+				if (error.type() == u"CLIENT_REQUEST_FILTERED"_q) {
+					history->setInboxReadTill(tillId);
+				}
+				finished();
+			}).send();
 		} else {
 			return session().api().request(MTPmessages_ReadHistory(
 				history->peer->input(),
@@ -791,7 +798,10 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 			)).done([=](const MTPmessages_AffectedMessages &result) {
 				session().api().applyAffectedMessages(history->peer, result);
 				finished();
-			}).fail([=] {
+			}).fail([=](const MTP::Error &error) {
+				if (error.type() == u"CLIENT_REQUEST_FILTERED"_q) {
+					history->setInboxReadTill(tillId);
+				}
 				finished();
 			}).send();
 		}
@@ -1056,16 +1066,31 @@ void Histories::deleteMessages(const MessageIdsList &ids, bool revoke) {
 	}
 
 	if (!remove.empty()) {
-		_owner->notifyItemsAboutToBeDestroyed(remove);
-	}
-	for (const auto &item : remove) {
-		const auto history = item->history();
-		const auto wasLast = (history->lastMessage() == item);
-		const auto wasInChats = (history->chatListMessage() == item);
-		item->destroy();
+		auto toKeep = std::vector<not_null<HistoryItem*>>();
+		auto toDestroy = std::vector<not_null<HistoryItem*>>();
+		for (const auto &item : remove) {
+			if (Plugins::ShouldKeepDeleted(
+					session().account().index(),
+					item)) {
+				toKeep.push_back(item);
+			} else {
+				toDestroy.push_back(item);
+			}
+		}
+		Plugins::ObserveDeleted(session().account().index(), remove);
+		_owner->notifyItemsAboutToBeDestroyed(toDestroy);
+		for (const auto &item : toKeep) {
+			item->setDeletedLocally();
+		}
+		for (const auto &item : toDestroy) {
+			const auto history = item->history();
+			const auto wasLast = (history->lastMessage() == item);
+			const auto wasInChats = (history->chatListMessage() == item);
+			item->destroy();
 
-		if (wasLast || wasInChats) {
-			history->requestChatListMessage();
+			if (wasLast || wasInChats) {
+				history->requestChatListMessage();
+			}
 		}
 	}
 }

@@ -366,6 +366,9 @@ enum class MessageFlag : uint64 {
 	HasUnreadPollVote     = (1ULL << 59),
 
 	TextAppearing         = (1ULL << 60),
+
+	// Kept in the chat after the server deleted it, by a plugin decision.
+	DeletedLocally        = (1ULL << 61),
 	TextAppearingStarted  = (1ULL << 61),
 
 	GuestChatViaFrom      = (1ULL << 62),

@@ -102,6 +102,10 @@ namespace Export {
 class Manager;
 } // namespace Export
 
+namespace Plugins {
+class Host;
+} // namespace Plugins
+
 namespace Calls {
 class Instance;
 } // namespace Calls
@@ -263,6 +267,11 @@ public:
 		return *_exportManager;
 	}
 	[[nodiscard]] bool exportPreventsQuit();
+
+	// Plugins component.
+	[[nodiscard]] Plugins::Host *plugins() const {
+		return _plugins.get();
+	}
 
 	// Main::Session component.
 	Main::Session *maybePrimarySession() const;
@@ -459,6 +468,7 @@ private:
 	std::unique_ptr<MediaControlsManager> _mediaControlsManager;
 	const std::unique_ptr<Data::DownloadManager> _downloadManager;
 	const std::unique_ptr<Main::Domain> _domain;
+	std::unique_ptr<Plugins::Host> _plugins;
 	const std::unique_ptr<Export::Manager> _exportManager;
 	const std::unique_ptr<Calls::Instance> _calls;
 	const std::unique_ptr<Iv::Instance> _iv;

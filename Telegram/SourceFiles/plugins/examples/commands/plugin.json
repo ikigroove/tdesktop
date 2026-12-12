@@ -1,0 +1,16 @@
+{
+  "id": "commands",
+  "name": "Chat commands",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "author": "example",
+  "description": "Adds /save, /echo and /deleted commands handled before a message is sent.",
+  "permissions": ["files"],
+  "hooks": ["compose.before", "update.incoming", "deletion.keep"],
+  "settings": [
+    { "key": "log_deleted", "title": "Remember deleted messages", "type": "switch", "default": true },
+    { "key": "keep_deleted", "title": "Keep deleted messages in chats", "type": "switch", "default": true }
+  ]
+}

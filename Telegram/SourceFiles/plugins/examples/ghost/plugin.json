@@ -1,0 +1,17 @@
+{
+  "id": "ghost",
+  "name": "Ghost Mode",
+  "version": "1.0.0",
+  "api": 1,
+  "runtime": "lua",
+  "entry": "main.lua",
+  "author": "example",
+  "description": "Stops read receipts, typing and online status from being sent.",
+  "permissions": ["requests.filter"],
+  "hooks": ["request.before"],
+  "settings": [
+    { "key": "read", "title": "Hide read receipts", "type": "switch", "default": true },
+    { "key": "typing", "title": "Hide typing", "type": "switch", "default": true },
+    { "key": "online", "title": "Hide online status", "type": "switch", "default": true }
+  ]
+}

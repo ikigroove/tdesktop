@@ -151,6 +151,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "lang/lang_keys.h"
 #include "main/session/send_as_peers.h"
+#include "main/main_account.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
@@ -162,6 +163,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_config.h"
 #include "settings/business/settings_quick_replies.h"
 #include "settings/settings_credits_graphics.h"
+#include "plugins/plugin_events.h"
 #include "storage/file_upload.h"
 #include "storage/localimageloader.h"
 #include "storage/storage_account.h"
@@ -6192,6 +6194,18 @@ void HistoryWidget::sendTextWithTags(
 		bool fromField) {
 	if (!options.scheduled) {
 		_cornerButtons.clearReplyReturns();
+	}
+	if (fromField) {
+		auto composed = Plugins::ApplyComposeHook(
+			session().account().index(),
+			textWithTags.text);
+		if (composed.cancelled) {
+			clearFieldText();
+			return;
+		} else if (composed.changed) {
+			textWithTags.text = std::move(composed.text);
+			textWithTags.tags = {};
+		}
 	}
 
 	auto message = Api::MessageToSend(prepareSendAction(options));

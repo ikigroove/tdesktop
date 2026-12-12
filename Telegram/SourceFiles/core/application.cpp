@@ -71,6 +71,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_dc_options.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/web_proxy/web_proxy_transport.h"
+#include "plugins/plugin_host.h"
+#include "settings.h"
 #include "speech/speech_catalog.h"
 #include "media/audio/media_audio_track.h"
 #include "media/player/media_player_instance.h"
@@ -292,6 +294,8 @@ Application::~Application() {
 	// Domain::finish() and there is a violation on Ensures(started()).
 	closeAdditionalWindows();
 
+	_plugins = nullptr;
+
 	_private->proxyRotation = nullptr;
 	_domain->finish();
 	MTP::WebProxy::Transport::Shutdown();
@@ -405,6 +409,10 @@ void Application::run() {
 		= Core::CachedWebviewAvailability();
 
 	_savedWindows = std::make_unique<Window::SavedWindows>(this);
+
+	_plugins = std::make_unique<Plugins::Host>(
+		cWorkingDir() + u"plugins/"_q);
+	_plugins->start();
 
 	_windows.emplace(nullptr, std::make_unique<Window::Controller>());
 	setLastActiveWindow(_windows.front().second.get());

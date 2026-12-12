@@ -550,6 +550,9 @@ void BottomInfo::layoutDateText() {
 		})).append("  ");
 	}
 	marked.append(full);
+	if (_data.flags & Data::Flag::Deleted) {
+		marked.append(u" "_q + tr::lng_message_deleted_locally(tr::now));
+	}
 	_authorEditedDate.setMarkedText(
 		st::msgDateTextStyle,
 		marked,
@@ -720,6 +723,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
 	}
 	if (item->isSending() || item->hasFailed()) {
 		result.flags |= Flag::Sending;
+	}
+	if (item->isDeletedLocally()) {
+		result.flags |= Flag::Deleted;
 	}
 	if (item->isEphemeral()
 		&& !message->hasBubble()

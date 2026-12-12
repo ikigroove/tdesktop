@@ -213,7 +213,7 @@ public:
 			crl::time msCanWait,
 			mtpRequestId afterRequestId) {
 		const auto needsLayer = true;
-		sendRequest(
+		return sendRequest(
 			requestId,
 			std::move(request),
 			std::move(callbacks),
@@ -224,6 +224,9 @@ public:
 	}
 
 	[[nodiscard]] rpl::lifetime &lifetime();
+
+	using RequestFilter = Fn<bool(mtpTypeId)>;
+	void setRequestFilter(RequestFilter filter);
 
 Q_SIGNALS:
 	void proxyDomainResolved(
@@ -243,6 +246,7 @@ private:
 
 	class Private;
 	const std::unique_ptr<Private> _private;
+	RequestFilter _requestFilter;
 
 };
 

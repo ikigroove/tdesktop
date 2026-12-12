@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_session.h"
 
+#include "plugins/plugin_events.h"
+#include "main/main_account.h"
+
 #include "api/api_bot.h"
 #include "api/api_chat_participants.h"
 #include "api/api_premium.h"
@@ -3416,17 +3419,33 @@ void Session::processMessagesDeleted(
 	}
 
 	auto toDestroy = std::vector<not_null<HistoryItem*>>();
+	auto toKeep = std::vector<not_null<HistoryItem*>>();
 	auto historiesToCheck = base::flat_set<not_null<History*>>();
 	for (const auto &messageId : data) {
 		const auto i = list ? list->find(messageId.v) : Messages::iterator();
 		if (list && i != list->end()) {
-			const auto history = i->second->history();
+			const auto item = i->second;
+			const auto history = item->history();
 			history->rememberDeletedMessage(messageId.v);
-			toDestroy.push_back(i->second);
+			if (Plugins::ShouldKeepDeleted(
+					_session->account().index(),
+					item)) {
+				toKeep.push_back(item);
+			} else {
+				toDestroy.push_back(item);
+			}
 			historiesToCheck.emplace(history);
 		} else if (affected) {
 			affected->unknownMessageDeleted(messageId.v);
 		}
+	}
+	if (!toKeep.empty() || !toDestroy.empty()) {
+		auto all = toDestroy;
+		all.insert(all.end(), toKeep.begin(), toKeep.end());
+		Plugins::ObserveDeleted(_session->account().index(), all);
+	}
+	for (const auto &item : toKeep) {
+		item->setDeletedLocally();
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
@@ -3444,13 +3463,28 @@ void Session::processMessagesDeleted(
 void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 	Tgw::ClearNonChannelStorage(_session, data);
 	auto toDestroy = std::vector<not_null<HistoryItem*>>();
+	auto toKeep = std::vector<not_null<HistoryItem*>>();
 	auto historiesToCheck = base::flat_set<not_null<History*>>();
 	for (const auto &messageId : data) {
 		if (const auto item = nonChannelMessage(messageId.v)) {
 			const auto history = item->history();
-			toDestroy.push_back(item);
+			if (Plugins::ShouldKeepDeleted(
+					_session->account().index(),
+					item)) {
+				toKeep.push_back(item);
+			} else {
+				toDestroy.push_back(item);
+			}
 			historiesToCheck.emplace(history);
 		}
+	}
+	if (!toKeep.empty() || !toDestroy.empty()) {
+		auto all = toDestroy;
+		all.insert(all.end(), toKeep.begin(), toKeep.end());
+		Plugins::ObserveDeleted(_session->account().index(), all);
+	}
+	for (const auto &item : toKeep) {
+		item->setDeletedLocally();
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);

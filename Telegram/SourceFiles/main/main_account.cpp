@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h"
 #include "media/audio/media_audio.h"
 #include "mtproto/mtproto_config.h"
+#include "plugins/plugin_events.h"
 #include "storage/localstorage.h"
 #include "storage/serialize_common.h"
 #include "storage/serialize_peer.h"
@@ -47,6 +48,7 @@ constexpr auto kWideIdsTag = ~uint64(0);
 
 Account::Account(not_null<Domain*> domain, const QString &dataName, int index)
 : _domain(domain)
+, _index(index)
 , _local(std::make_unique<Storage::Account>(
 	this,
 	ComposeDataString(dataName, index))) {
@@ -434,6 +436,9 @@ void Account::startMtp(std::unique_ptr<MTP::Config> config) {
 	_mtp = std::make_unique<MTP::Instance>(
 		MTP::Instance::Mode::Normal,
 		std::move(fields));
+	_mtp->setRequestFilter([this](mtpTypeId type) {
+		return Plugins::FilterRequest(type, _index);
+	});
 
 	const auto writingKeys = _mtp->lifetime().make_state<bool>(false);
 	_mtp->writeKeysRequests(

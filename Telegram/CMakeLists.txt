@@ -34,6 +34,7 @@ include(cmake/lib_ffmpeg.cmake)
 include(cmake/lib_stripe.cmake)
 include(cmake/lib_tgcalls.cmake)
 include(cmake/lib_prisma.cmake)
+include(cmake/lib_lua.cmake)
 include(cmake/lib_fido2.cmake)
 include(cmake/lib_zxcvbn.cmake)
 include(cmake/lib_widget_renderer.cmake)
@@ -43,6 +44,7 @@ include(cmake/td_gram.cmake)
 include(cmake/td_iv.cmake)
 include(cmake/td_lang.cmake)
 include(cmake/td_mtproto.cmake)
+include(cmake/td_plugins.cmake)
 include(cmake/td_scheme.cmake)
 include(cmake/td_tde2e.cmake)
 include(cmake/td_ui.cmake)
@@ -97,6 +99,7 @@ PRIVATE
     tdesktop::td_iv
     tdesktop::td_lang
     tdesktop::td_mtproto
+    tdesktop::td_plugins
     tdesktop::td_scheme
     tdesktop::td_tde2e
     tdesktop::td_ui
@@ -116,6 +119,7 @@ PRIVATE
     desktop-app::lib_stripe
     desktop-app::external_zlib
     desktop-app::external_minizip
+    desktop-app::lib_lua
     desktop-app::external_kcoreaddons
     desktop-app::external_qt_static_plugins
     desktop-app::external_qt
@@ -2180,6 +2184,8 @@ PRIVATE
     settings/sections/settings_notifications_type.h
     settings/sections/settings_passkeys.cpp
     settings/sections/settings_passkeys.h
+    settings/sections/settings_plugins.cpp
+    settings/sections/settings_plugins.h
     settings/settings_power_saving.cpp
     settings/settings_power_saving.h
     settings/sections/settings_premium.cpp

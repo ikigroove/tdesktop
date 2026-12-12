@@ -3649,7 +3649,14 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 			context.fullMessageSelected = selection.fullMessageSelected;
 			context.messageSelection = selection.messageSelection;
 			context.highlight = _highlighter.state(item);
+			const auto deleted = item->isDeletedLocally();
+			if (deleted) {
+				p.setOpacity(0.55);
+			}
 			view->draw(p, context);
+			if (deleted) {
+				p.setOpacity(1.);
+			}
 			if (view == keptToPaint) {
 				markKeptPainted();
 			}

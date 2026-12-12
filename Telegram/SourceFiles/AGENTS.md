@@ -42,6 +42,10 @@ This atlas divides Telegram Desktop's sources into named areas, ordered from fou
 - Paths: `SourceFiles/main/`
 - The multi-account `Main::Domain`, each `Main::Account` with its MTP instance and local storage, the logged-in `Main::Session` that owns data, API and storage, per-session settings and the server `AppConfig`. It must not own feature logic beyond holding components.
 
+### plugins — plugin engine
+- Paths: `SourceFiles/plugins/`
+- Loading plugin packages from the working directory, the sandboxed Lua runtime and its limits, and the hook dispatcher for outgoing requests, incoming updates and outgoing text, together with each plugin's manifest and settings. It must not own concrete features, UI, or the application operations the hooks may eventually call.
+
 ### lang — localization
 - Paths: `SourceFiles/lang/`, `SourceFiles/countries/`
 - The language pack, generated `tr::` phrases with tags and plurals, cloud language switching, hardcoded fallbacks, and the country list with phone formats and flags. It must not own message translation (`ai-translate`).
@@ -322,7 +326,7 @@ This atlas divides Telegram Desktop's sources into named areas, ordered from fou
 
 ### settings/sections — Settings pages
 - Paths: `SourceFiles/settings/sections/`, `SourceFiles/settings/cloud_password/`, `SourceFiles/settings/settings_privacy_controllers*`, `SourceFiles/settings/settings_experimental*`, `SourceFiles/settings/settings_power_saving*`, `SourceFiles/settings/settings_scale_preview*`, `SourceFiles/settings/settings_notifications_common.h`, `SourceFiles/settings/settings_intro*`, `SourceFiles/settings/settings_codes*`, `SourceFiles/ui/boxes/choose_font_box*`
-- Main, account info, privacy and security with per-rule pages, two-step verification steps, notifications, chat settings, folders, advanced, data and storage, local passcode, sessions, websites, passkeys, calls, shortcuts, experimental options and the Stars page. It must not own the framework or Business pages.
+- Main, account info, privacy and security with per-rule pages, two-step verification steps, notifications, chat settings, folders, advanced, data and storage, local passcode, sessions, websites, passkeys, calls, shortcuts, experimental options, the Stars page and the Plugins page that lists and configures the engine's plugins. It must not own the framework or Business pages.
 
 ### settings/business — Telegram Business pages
 - Paths: `SourceFiles/settings/business/`, `SourceFiles/settings/sections/settings_business*`

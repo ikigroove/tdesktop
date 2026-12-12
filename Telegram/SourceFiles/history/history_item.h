@@ -340,6 +340,12 @@ public:
 	[[nodiscard]] bool isSending() const {
 		return _flags & MessageFlag::BeingSent;
 	}
+	[[nodiscard]] bool isDeletedLocally() const {
+		return _flags & MessageFlag::DeletedLocally;
+	}
+	void setDeletedLocally() {
+		_flags |= MessageFlag::DeletedLocally;
+	}
 	[[nodiscard]] bool hasFailed() const {
 		return _flags & MessageFlag::SendingFailed;
 	}

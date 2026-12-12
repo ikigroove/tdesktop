@@ -1,0 +1,162 @@
+/*
+This file is part of Telegram Desktop,
+the official desktop application for the Telegram messaging service.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#include "plugins/plugin_events.h"
+
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
+
+#include "base/basic_types.h"
+#include "data/data_types.h"
+#include "history/history_item.h"
+#include "plugins/plugin_host.h"
+
+namespace Plugins {
+namespace {
+
+[[nodiscard]] QString RequestMethod(mtpTypeId type) {
+	switch (type) {
+	case mtpc_account_updateStatus:
+		return u"account.updateStatus"_q;
+	case mtpc_messages_readHistory:
+		return u"messages.readHistory"_q;
+	case mtpc_messages_readMentions:
+		return u"messages.readMentions"_q;
+	case mtpc_messages_readReactions:
+		return u"messages.readReactions"_q;
+	case mtpc_messages_readMessageContents:
+		return u"messages.readMessageContents"_q;
+	case mtpc_messages_readEncryptedHistory:
+		return u"messages.readEncryptedHistory"_q;
+	case mtpc_messages_setTyping:
+		return u"messages.setTyping"_q;
+	case mtpc_messages_setEncryptedTyping:
+		return u"messages.setEncryptedTyping"_q;
+	case mtpc_channels_readHistory:
+		return u"channels.readHistory"_q;
+	case mtpc_channels_readMessageContents:
+		return u"channels.readMessageContents"_q;
+	case mtpc_messages_readDiscussion:
+		return u"messages.readDiscussion"_q;
+	case mtpc_messages_readPollVotes:
+		return u"messages.readPollVotes"_q;
+	case mtpc_messages_readSavedHistory:
+		return u"messages.readSavedHistory"_q;
+	case mtpc_stories_readStories:
+		return u"stories.readStories"_q;
+	default:
+		return {};
+	}
+}
+
+void FillEdited(
+		UpdateEvent *event,
+		const MTPmessage &message) {
+	const auto peer = PeerFromMessage(message);
+	event->type = u"message_edited"_q;
+	event->data.insert(
+		u"peer"_q,
+		QString::number(qulonglong(peer.value)));
+	event->data.insert(u"id"_q, double(IdFromMessage(message).bare));
+}
+
+} // namespace
+
+bool FilterRequest(mtpTypeId type, int account) {
+	const auto host = Host::Instance();
+	if (!host || !host->hasRequestHook()) {
+		return false;
+	}
+	auto method = RequestMethod(type);
+	if (method.isEmpty()) {
+		return false;
+	}
+	auto event = RequestEvent();
+	event.account = account;
+	event.method = std::move(method);
+	return host->filterRequest(event);
+}
+
+void ObserveUpdate(int account, const MTPUpdate &update) {
+	const auto host = Host::Instance();
+	if (!host || !host->hasUpdateHook()) {
+		return;
+	}
+	auto event = UpdateEvent();
+	event.account = account;
+	switch (update.type()) {
+	case mtpc_updateEditMessage: {
+		FillEdited(&event, update.c_updateEditMessage().vmessage());
+	} break;
+	case mtpc_updateEditChannelMessage: {
+		FillEdited(&event, update.c_updateEditChannelMessage().vmessage());
+	} break;
+	default:
+		return;
+	}
+	host->observeUpdate(event);
+}
+
+void ObserveDeleted(
+		int account,
+		const std::vector<not_null<HistoryItem*>> &items) {
+	const auto host = Host::Instance();
+	if (!host || !host->hasUpdateHook() || items.empty()) {
+		return;
+	}
+	auto event = UpdateEvent();
+	event.account = account;
+	event.type = u"message_deleted"_q;
+	auto records = QJsonArray();
+	for (const auto item : items) {
+		const auto id = item->fullId();
+		auto record = QJsonObject();
+		record.insert(u"peer"_q, QString::number(qulonglong(id.peer.value)));
+		record.insert(u"id"_q, double(id.msg.bare));
+		record.insert(u"date"_q, double(item->date()));
+		record.insert(u"text"_q, item->originalText().text);
+		records.append(record);
+	}
+	event.data.insert(u"items"_q, records);
+	host->observeUpdate(event);
+}
+
+bool ShouldKeepDeleted(int account, not_null<HistoryItem*> item) {
+	const auto host = Host::Instance();
+	if (!host || !host->hasKeepDeletedHook()) {
+		return false;
+	}
+	const auto id = item->fullId();
+	auto record = QJsonObject();
+	record.insert(u"peer"_q, QString::number(qulonglong(id.peer.value)));
+	record.insert(u"id"_q, double(id.msg.bare));
+	record.insert(u"date"_q, double(item->date()));
+	record.insert(u"text"_q, item->originalText().text);
+	auto event = UpdateEvent();
+	event.account = account;
+	event.type = u"message_deleted"_q;
+	event.data.insert(u"items"_q, QJsonArray{ record });
+	return host->keepDeleted(event);
+}
+
+ComposeResult ApplyComposeHook(int account, const QString &text) {
+	auto result = ComposeResult{ .text = text };
+	const auto host = Host::Instance();
+	if (!host || !host->hasComposeHook()) {
+		return result;
+	}
+	auto event = ComposeEvent();
+	event.account = account;
+	event.text = text;
+	event = host->compose(std::move(event));
+	result.text = std::move(event.text);
+	result.changed = event.changed;
+	result.cancelled = event.cancelled;
+	return result;
+}
+
+} // namespace Plugins

@@ -95,11 +95,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_page.h"
 #include "lang/lang_instance.h"
 #include "lang/lang_keys.h"
+#include "main/main_account.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "media/player/media_player_instance.h"
 #include "menu/menu_timecode_action.h"
 #include "settings/business/settings_quick_replies.h"
+#include "plugins/plugin_events.h"
 #include "storage/localimageloader.h"
 #include "storage/storage_account.h"
 #include "storage/storage_folder_archive.h"
@@ -2738,6 +2740,18 @@ void ChatWidget::sendTextWithTags(
 		bool fromField) {
 	if (!options.scheduled) {
 		_cornerButtons.clearReplyReturns();
+	}
+	if (fromField) {
+		auto composed = Plugins::ApplyComposeHook(
+			session().account().index(),
+			textWithTags.text);
+		if (composed.cancelled) {
+			_composeControls->clear(true, nullptr);
+			return;
+		} else if (composed.changed) {
+			textWithTags.text = std::move(composed.text);
+			textWithTags.tags = {};
+		}
 	}
 
 	auto message = Api::MessageToSend(prepareSendAction(options));

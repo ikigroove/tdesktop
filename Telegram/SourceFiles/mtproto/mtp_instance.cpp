@@ -2288,7 +2288,23 @@ void Instance::sendRequest(
 		crl::time msCanWait,
 		bool needsLayer,
 		mtpRequestId afterRequestId) {
-	return _private->sendRequest(
+	if (request
+		&& _requestFilter
+		&& (*request).size() > SerializedRequest::kMessageBodyPosition
+		&& _requestFilter(
+			(*request)[SerializedRequest::kMessageBodyPosition])) {
+		_private->storeRequest(requestId, request, std::move(callbacks));
+		crl::on_main(this, [=] {
+			auto response = Response();
+			response.requestId = requestId;
+			Error::MTPLocal(
+				u"REQUEST_FILTERED"_q,
+				u"Blocked by the local request filter."_q).write(response.reply);
+			_private->processCallback(response);
+		});
+		return;
+	}
+	_private->sendRequest(
 		requestId,
 		std::move(request),
 		std::move(callbacks),
@@ -2296,6 +2312,10 @@ void Instance::sendRequest(
 		msCanWait,
 		needsLayer,
 		afterRequestId);
+}
+
+void Instance::setRequestFilter(RequestFilter filter) {
+	_requestFilter = std::move(filter);
 }
 
 void Instance::sendAnything(ShiftedDcId shiftedDcId, crl::time msCanWait) {
