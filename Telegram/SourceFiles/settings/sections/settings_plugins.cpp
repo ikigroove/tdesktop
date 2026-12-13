@@ -404,6 +404,7 @@ void BuildPluginsContent(SectionBuilder &builder) {
 				.widget = object_ptr<Ui::RpWidget>(
 					new PluginCard(ctx.container, ctx.controller, host, info)),
 				.margin = QMargins(0, 0, 0, st::settingsPluginsCardSkip),
+				.align = style::al_justify,
 			};
 		}, [=] {
 			return SearchEntry{
