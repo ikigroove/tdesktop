@@ -14,6 +14,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <algorithm>
 
+#include <crl/crl_on_main.h>
+
 #include "core/application.h"
 #include "core/file_utilities.h"
 #include "lang/lang_keys.h"
@@ -210,6 +212,10 @@ PluginCard::PluginCard(
 		this,
 		rpl::single(_info.manifest.description),
 		st::settingsPluginsDescription);
+	_description->heightValue(
+	) | rpl::on_next([=] {
+		crl::on_main(this, [=] { resizeToWidth(width()); });
+	}, lifetime());
 
 	_settings = Ui::CreateChild<Ui::IconButton>(
 		this,
@@ -338,6 +344,21 @@ void PluginCard::paintEvent(QPaintEvent *e) {
 	p.drawRoundedRect(rect(), radius, radius);
 
 	if (_icon.isNull()) {
+		const auto padding = st::settingsPluginsCardPadding;
+		const auto size = st::settingsPluginsIconSize;
+		const auto box = QRect(padding.left(), padding.top(), size, size);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::settingsPluginsIconBg);
+		p.drawRoundedRect(
+			box,
+			st::settingsPluginsIconRadius,
+			st::settingsPluginsIconRadius);
+		const auto letter = TitleLabel(_info).left(1).toUpper();
+		if (!letter.isEmpty()) {
+			p.setPen(st::settingsPluginsMeta.textFg);
+			p.setFont(st::settingsPluginsName.style.font);
+			p.drawText(box, Qt::AlignCenter, letter);
+		}
 		return;
 	}
 	const auto padding = st::settingsPluginsCardPadding;
@@ -404,6 +425,9 @@ void BuildPluginsContent(SectionBuilder &builder) {
 	for (const auto &info : list) {
 		const auto id = info.id;
 		const auto title = TitleLabel(info);
+		if (id != list.front().id) {
+			builder.addDivider();
+		}
 		const auto card = builder.add([=](const WidgetContext &ctx) {
 			return SectionBuilder::WidgetToAdd{
 				.widget = object_ptr<PluginCard>(
