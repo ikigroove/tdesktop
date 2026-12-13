@@ -239,6 +239,7 @@ PluginCard::PluginCard(
 	});
 
 	createSettings();
+	LOG(("Plugins card created: %1.").arg(_info.id));
 }
 
 void PluginCard::createSettings() {
@@ -322,7 +323,10 @@ int PluginCard::resizeGetHeight(int newWidth) {
 		y += _settingsContent->height();
 	}
 
-	return y + padding.bottom();
+	const auto result = y + padding.bottom();
+	LOG(("Plugins card %1: width %2 height %3.").arg(
+		_info.id).arg(newWidth).arg(result));
+	return result;
 }
 
 void PluginCard::paintEvent(QPaintEvent *e) {
@@ -391,6 +395,7 @@ void BuildPluginsContent(SectionBuilder &builder) {
 	});
 
 	const auto list = host->list();
+	LOG(("Plugins page: %1 plugin(s) listed.").arg(list.size()));
 	if (list.empty()) {
 		builder.addDividerText(rpl::single(
 			tr::lng_settings_plugins_empty(tr::now)));
@@ -399,10 +404,13 @@ void BuildPluginsContent(SectionBuilder &builder) {
 	for (const auto &info : list) {
 		const auto id = info.id;
 		const auto title = TitleLabel(info);
-		builder.add([=](const WidgetContext &ctx) {
+		const auto card = builder.add([=](const WidgetContext &ctx) {
 			return SectionBuilder::WidgetToAdd{
-				.widget = object_ptr<Ui::RpWidget>(
-					new PluginCard(ctx.container, ctx.controller, host, info)),
+				.widget = object_ptr<PluginCard>(
+					ctx.container,
+					ctx.controller,
+					host,
+					info),
 				.margin = QMargins(0, 0, 0, st::settingsPluginsCardSkip),
 				.align = style::al_justify,
 			};
@@ -413,6 +421,9 @@ void BuildPluginsContent(SectionBuilder &builder) {
 				.keywords = { u"plugins"_q, id, u"lua"_q },
 			};
 		});
+		LOG(("Plugins card widget for %1: %2.").arg(
+			id,
+			card ? u"ok"_q : u"null"_q));
 	}
 }
 
