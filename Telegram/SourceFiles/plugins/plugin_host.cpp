@@ -49,6 +49,19 @@ Host *gInstance = nullptr;
 	return result;
 }
 
+[[nodiscard]] bool EngineEnabled(const QString &root) {
+	auto file = QFile(root + u"config.json"_q);
+	if (!file.open(QIODevice::ReadOnly)) {
+		return true;
+	}
+	const auto document = QJsonDocument::fromJson(file.readAll());
+	if (!document.isObject()) {
+		return true;
+	}
+	const auto value = document.object().value(u"engine"_q);
+	return value.isUndefined() ? true : value.toBool();
+}
+
 [[nodiscard]] bool WriteJson(
 		const QString &path,
 		const QJsonObject &object) {
@@ -111,10 +124,15 @@ void Host::stop() {
 	_changed.fire({});
 }
 
+void Host::rescanNow() {
+	rescan();
+}
+
 void Host::rescan() {
 	_entries.clear();
 	_requestHook = _updateHook = _composeHook = _keepDeletedHook = false;
 	_enabled = EnabledPlugins(_root);
+	_engine = EngineEnabled(_root);
 
 	const auto folders = QDir(_root).entryInfoList(
 		QDir::Dirs | QDir::NoDotAndDotDot);
@@ -126,7 +144,7 @@ void Host::rescan() {
 			continue;
 		}
 		entry.folder = info.absoluteFilePath();
-		entry.enabled = _enabled.contains(entry.id);
+		entry.enabled = _enabled.contains(entry.id) && _engine;
 
 		auto file = QFile(entry.folder + u"/plugin.json"_q);
 		if (!file.open(QIODevice::ReadOnly)) {
@@ -230,6 +248,7 @@ bool Host::writeEnabled() {
 		array.append(id);
 	}
 	auto object = QJsonObject();
+	object.insert(u"engine"_q, _engine);
 	object.insert(u"enabled"_q, array);
 	return WriteJson(_root + u"config.json"_q, object);
 }
@@ -276,6 +295,23 @@ bool Host::hasKeepDeletedHook() const {
 
 const QString &Host::root() const {
 	return _root;
+}
+
+bool Host::engineEnabled() const {
+	return _engine;
+}
+
+bool Host::setEngineEnabled(bool enabled) {
+	if (_engine == enabled) {
+		return true;
+	}
+	_engine = enabled;
+	if (!writeEnabled()) {
+		_engine = !enabled;
+		return false;
+	}
+	rescan();
+	return true;
 }
 
 bool Host::filterRequest(const RequestEvent &event) {

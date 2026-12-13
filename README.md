@@ -1,104 +1,80 @@
-# [Telegram Desktop][telegram_desktop] – Official Messenger
+# Telegram Desktop — plugin fork
 
-This is the complete source code and the build instructions for the official [Telegram][telegram] messenger desktop client, based on the [Telegram API][telegram_api] and the [MTProto][telegram_proto] secure protocol.
+A fork of [Telegram Desktop][telegram_desktop] with a built-in **Lua plugin
+engine**. Everything from upstream works as usual: with no plugins installed
+the client behaves exactly like the official one.
 
-[![Version](https://badge.fury.io/gh/telegramdesktop%2Ftdesktop.svg)](https://github.com/telegramdesktop/tdesktop/releases)
-[![Build Status](https://github.com/telegramdesktop/tdesktop/workflows/Windows./badge.svg)](https://github.com/telegramdesktop/tdesktop/actions)
-[![Build Status](https://github.com/telegramdesktop/tdesktop/workflows/MacOS./badge.svg)](https://github.com/telegramdesktop/tdesktop/actions)
-[![Build Status](https://github.com/telegramdesktop/tdesktop/workflows/Linux./badge.svg)](https://github.com/telegramdesktop/tdesktop/actions)
-[![Built with Depot](https://img.shields.io/badge/Built%20with-Depot.dev-46A75A)](https://depot.dev)
+## What this fork adds
 
-[![Preview of Telegram Desktop][preview_image]][preview_image_url]
+- **Lua plugin engine.** Plugins are folders with a `plugin.json` manifest and
+  a `main.lua` script, sandboxed in Lua 5.4 with a memory budget, an
+  instruction budget and no access to `io`, `os`, `package`, `debug` or
+  `require`. Five failed calls disable a plugin instead of breaking the client.
+- **Plugins page** in Settings: a card per plugin with its icon, name, version,
+  author, status, counters (blocked requests, observed events), a toggle, its
+  own settings and actions (open folder, remove), plus a master switch for the
+  whole engine.
+- **Four hooks:**
+  | hook | what a plugin can do |
+  | --- | --- |
+  | `request.before` | block an outgoing request (read receipts, typing, online status, …) |
+  | `update.incoming` | observe incoming updates (deleted and edited messages) |
+  | `compose.before` | rewrite or cancel a message before it is sent |
+  | `deletion.keep` | keep a deleted message in the chat, marked as deleted |
+- **Deleted messages stay in chats.** A kept message is drawn dimmed with a
+  `deleted` label next to its date, keeps its media and replies, and is written
+  to a local archive (`plugins/deleted.json`).
+- **Example plugins** in `Telegram/SourceFiles/plugins/examples/`:
+  - `ghost` — hides read receipts, typing and online status;
+  - `commands` — `/save`, `/echo`, `/deleted` commands, a deletion archive and
+    the "keep deleted messages" switch.
 
-The source code is published under GPLv3 with OpenSSL exception, the license is available [here][license].
+## Documentation
 
-## Supported systems
+| document | what is inside |
+| --- | --- |
+| [Plugin author contract][plugin_readme] | how to write a plugin: manifest, hooks, `host` operations, examples |
+| [Engine reference][plugin_reference] | every type, method and seam of the engine, the full `plugin.json` field table, build integration, current limits |
+| [Source atlas][source_atlas] | where the plugin area sits in the codebase |
 
-The latest version is available for
+The engine is deliberately small: it touches about 130 lines across 16 upstream
+files (the seams are listed in the reference), and everything else is new files
+that upstream does not know about, so porting to a newer version means
+resolving a handful of small hunks.
 
-* [Windows 7 and above (64 bit)](https://telegram.org/dl/desktop/win64) ([portable](https://telegram.org/dl/desktop/win64_portable))
-* [Windows 7 and above (32 bit)](https://telegram.org/dl/desktop/win) ([portable](https://telegram.org/dl/desktop/win_portable))
-* [macOS 10.13 and above](https://telegram.org/dl/desktop/mac)
-* [Linux static build for 64 bit](https://telegram.org/dl/desktop/linux)
-* [Snap](https://snapcraft.io/telegram-desktop)
-* [Flatpak](https://flathub.org/apps/details/org.telegram.desktop)
+## Installing a plugin
 
-## Old system versions
+1. Put the plugin folder into `plugins/` next to your `tdata` (portable mode) or
+   into the working directory the client reports on the Plugins page.
+2. Open **Settings → Plugins** and enable it.
 
-Version **4.9.9** was the last that supports older systems
+A plugin folder contains `plugin.json` and `main.lua`; see the
+[author contract][plugin_readme] for the format and the
+[reference][plugin_reference] for the full field table.
 
-* [macOS 10.12](https://github.com/telegramdesktop/tdesktop/releases/tag/v4.9.9)
-* [Linux with glibc < 2.28 static build](https://github.com/telegramdesktop/tdesktop/releases/tag/v4.9.9)
+## Building
 
-Version **2.4.4** was the last that supports older systems
+The build is the same as upstream:
 
-* [OS X 10.10 and 10.11](https://updates.tdesktop.com/tosx/tsetup-osx.2.4.4.dmg)
-* [Linux static build for 32 bit](https://updates.tdesktop.com/tlinux32/tsetup32.2.4.4.tar.xz)
+- [Windows](docs/building-win.md)
+- [macOS](docs/building-mac.md)
+- [Linux](docs/building-linux.md)
 
-Version **1.8.15** was the last that supports older systems
+The plugin engine needs no extra dependencies: Lua is built from
+`Telegram/ThirdParty/lua` as a static library.
 
-* [Windows XP and Vista](https://updates.tdesktop.com/tsetup/tsetup.1.8.15.exe) ([portable](https://updates.tdesktop.com/tsetup/tportable.1.8.15.zip))
-* [OS X 10.8 and 10.9](https://updates.tdesktop.com/tmac/tsetup.1.8.15.dmg)
-* [OS X 10.6 and 10.7](https://updates.tdesktop.com/tmac32/tsetup32.1.8.15.dmg)
+## Branches
 
-## Third-party
+- `plugins` — the plugin engine work described above;
+- `dev` — upstream tracking branch.
 
-* Qt 6 ([LGPL](http://doc.qt.io/qt-6/lgpl.html)) slightly patched
-* OpenSSL 3.2.1 ([Apache License 2.0](https://openssl-library.org/source/license/apache-license-2.0.txt))
-* WebRTC ([New BSD License](https://github.com/desktop-app/tg_owt/blob/master/LICENSE))
-* zlib ([zlib License](http://www.zlib.net/zlib_license.html))
-* LZMA SDK 9.20 ([public domain](http://www.7-zip.org/sdk.html))
-* liblzma ([public domain](http://tukaani.org/xz/))
-* Google Breakpad ([License](https://chromium.googlesource.com/breakpad/breakpad/+/master/LICENSE))
-* Google Crashpad ([Apache License 2.0](https://chromium.googlesource.com/crashpad/crashpad/+/master/LICENSE))
-* GYP ([BSD License](https://github.com/bnoordhuis/gyp/blob/master/LICENSE))
-* Ninja ([Apache License 2.0](https://github.com/ninja-build/ninja/blob/master/COPYING))
-* OpenAL Soft ([LGPL](https://github.com/kcat/openal-soft/blob/master/COPYING))
-* Opus codec ([BSD License](http://www.opus-codec.org/license/))
-* FFmpeg ([LGPL](https://www.ffmpeg.org/legal.html))
-* Guideline Support Library ([MIT License](https://github.com/Microsoft/GSL/blob/master/LICENSE))
-* Range-v3 ([Boost License](https://github.com/ericniebler/range-v3/blob/master/LICENSE.txt))
-* Open Sans font ([Apache License 2.0](http://www.apache.org/licenses/LICENSE-2.0.html))
-* Vazirmatn font ([SIL Open Font License 1.1](https://github.com/rastikerdar/vazirmatn/blob/master/OFL.txt))
-* Emoji alpha codes ([MIT License](https://github.com/emojione/emojione/blob/master/extras/alpha-codes/LICENSE.md))
-* xxHash ([BSD License](https://github.com/Cyan4973/xxHash/blob/dev/LICENSE))
-* QR Code generator ([MIT License](https://github.com/nayuki/QR-Code-generator#license))
-* CMake ([New BSD License](https://github.com/Kitware/CMake/blob/master/Copyright.txt))
-* Hunspell ([LGPL](https://github.com/hunspell/hunspell/blob/master/COPYING.LESSER))
-* zxcvbn-c ([MIT License](https://github.com/tsyrogit/zxcvbn-c/blob/master/LICENSE.txt))
-* twidget ([BSD 3-Clause License](https://github.com/TelegramMessenger/twidget/blob/main/LICENSE))
-* litehtml ([BSD 3-Clause License](https://github.com/litehtml/litehtml/blob/master/LICENSE))
-* Gumbo ([Apache License 2.0](https://github.com/google/gumbo-parser/blob/master/COPYING))
-* Nova ([Mozilla Public License 2.0](https://github.com/trynova/nova/blob/main/LICENSE.md))
-* FrequencyWords by Hermit Dave ([Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/))
+## License
 
-## Build instructions
+Licensed under the [GNU General Public License][gpl], version 3. See
+[LICENSE](LICENSE). This fork keeps the license of the original project.
 
-* [Windows][win]
-* [macOS][mac]
-* [GNU/Linux using Docker][linux]
-
-[//]: # (LINKS)
-[telegram]: https://telegram.org
 [telegram_desktop]: https://desktop.telegram.org
-[telegram_api]: https://core.telegram.org
-[telegram_proto]: https://core.telegram.org/mtproto
-[license]: LICENSE
-[win]: docs/building-win.md
-[mac]: docs/building-mac.md
-[linux]: docs/building-linux.md
-[preview_image]: https://github.com/telegramdesktop/tdesktop/blob/dev/docs/assets/preview.png "Preview of Telegram Desktop"
-[preview_image_url]: https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/docs/assets/preview.png
-
-## Thanks to
-
-<a href="https://depot.dev">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://depot.dev/assets/brand/1693758816/depot-logo-horizontal-on-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://depot.dev/assets/brand/1693758816/depot-logo-horizontal-on-light.svg">
-    <img alt="Depot" src="https://depot.dev/assets/brand/1693758816/depot-logo-horizontal-on-light.svg" width="150">
-  </picture>
-</a>
-
-CI infrastructure sponsored by [Depot](https://depot.dev) — fast GitHub Actions runners.
-
+[gpl]: https://www.gnu.org/licenses/gpl-3.0.html
+[plugin_readme]: Telegram/SourceFiles/plugins/docs/README.md
+[plugin_reference]: Telegram/SourceFiles/plugins/docs/REFERENCE.md
+[source_atlas]: Telegram/SourceFiles/AGENTS.md

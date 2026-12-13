@@ -897,6 +897,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_settings_peer_to_peer_about" = "Disabling peer-to-peer will relay all calls through Telegram servers to avoid revealing your IP address, but may decrease audio and video quality.";
 "lng_settings_advanced" = "Advanced";
 "lng_message_deleted_locally" = "deleted";
+"lng_settings_plugins_engine" = "Enable plugins engine";
+"lng_settings_plugins_remove" = "Remove";
+"lng_settings_plugins_remove_sure" = "Remove this plugin and its files?";
 "lng_settings_plugins" = "Plugins";
 "lng_settings_plugins_about" = "Plugins are Lua scripts stored in the plugins folder of your working directory. A plugin is loaded only when it is listed in config.json there.";
 "lng_settings_plugins_folder" = "Open plugins folder";

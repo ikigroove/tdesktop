@@ -42,8 +42,11 @@ public:
 
 	void start();
 	void stop();
+	void rescanNow();
 
 	[[nodiscard]] const QString &root() const;
+	[[nodiscard]] bool engineEnabled() const;
+	bool setEngineEnabled(bool enabled);
 	[[nodiscard]] bool hasRequestHook() const;
 	[[nodiscard]] bool hasUpdateHook() const;
 	[[nodiscard]] bool hasComposeHook() const;
@@ -92,6 +95,7 @@ private:
 	const QString _root;
 	std::vector<Entry> _entries;
 	QStringList _enabled;
+	bool _engine = true;
 	rpl::event_stream<> _changed;
 	bool _started = false;
 	bool _requestHook = false;
