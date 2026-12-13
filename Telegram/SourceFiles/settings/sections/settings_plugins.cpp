@@ -8,6 +8,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_plugins.h"
 
 #include <QtCore/QDir>
+#include <QtGui/QImage>
+#include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
+
+#include <algorithm>
 
 #include "core/application.h"
 #include "core/file_utilities.h"
@@ -16,13 +21,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
+#include "ui/boxes/confirm_box.h"
+#include "ui/painter.h"
 #include "ui/rp_widget.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
+#include "styles/style_settings_plugins.h"
 
 namespace Settings {
 namespace {
@@ -50,6 +59,20 @@ using namespace Builder;
 	return info.manifest.name.isEmpty() ? info.id : info.manifest.name;
 }
 
+[[nodiscard]] QString MetaLabel(const Plugins::PluginInfo &info) {
+	auto parts = QStringList();
+	if (!info.manifest.version.isEmpty()) {
+		parts.push_back(tr::lng_settings_plugins_status_version(
+			tr::now,
+			lt_version,
+			info.manifest.version));
+	}
+	if (!info.manifest.author.isEmpty()) {
+		parts.push_back(info.manifest.author);
+	}
+	return parts.join(u" \u00B7 "_q);
+}
+
 [[nodiscard]] QString StatusLabel(const Plugins::PluginInfo &info) {
 	if (!info.error.isEmpty()) {
 		return tr::lng_settings_plugins_status_failed(
@@ -60,15 +83,6 @@ using namespace Builder;
 		return tr::lng_settings_plugins_status_off(tr::now);
 	}
 	auto parts = QStringList();
-	if (!info.manifest.author.isEmpty()) {
-		parts.push_back(info.manifest.author);
-	}
-	if (!info.manifest.version.isEmpty()) {
-		parts.push_back(tr::lng_settings_plugins_status_version(
-			tr::now,
-			lt_version,
-			info.manifest.version));
-	}
 	parts.push_back(tr::lng_settings_plugins_status_active(tr::now));
 	if (info.blocked > 0) {
 		parts.push_back(tr::lng_settings_plugins_blocked(
@@ -122,93 +136,250 @@ using namespace Builder;
 	);
 }
 
-[[nodiscard]] QString SettingValue(
-		not_null<Plugins::Host*> host,
-		const QString &id,
-		const Plugins::Setting &setting) {
-	const auto value = host->settings(id).value(setting.key);
-	return (setting.type == Plugins::SettingType::Number)
-		? QString::number(value.toDouble())
-		: value.toVariant().toString();
+[[nodiscard]] QImage LoadIcon(const Plugins::PluginInfo &info) {
+	if (info.manifest.icon.isEmpty()) {
+		return {};
+	}
+	return QImage(info.folder + u"/"_q + info.manifest.icon);
 }
 
-void BuildPluginRows(
-		SectionBuilder &builder,
+class PluginCard final : public Ui::RpWidget {
+public:
+	PluginCard(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller,
 		not_null<Plugins::Host*> host,
-		const Plugins::PluginInfo &info) {
-	const auto id = info.id;
+		Plugins::PluginInfo info);
 
-	const auto toggle = builder.addButton({
-		.id = u"plugins/"_q + id + u"/enabled"_q,
-		.title = rpl::single(TitleLabel(info)),
-		.st = &st::settingsButtonNoIcon,
-		.toggled = EnabledValue(host, id),
-		.keywords = { u"plugins"_q, id, u"lua"_q },
+	int resizeGetHeight(int newWidth) override;
+
+private:
+	void paintEvent(QPaintEvent *e) override;
+	void createSettings();
+	void toggleSettings();
+
+	const not_null<Window::SessionController*> _controller;
+	const not_null<Plugins::Host*> _host;
+	const Plugins::PluginInfo _info;
+	const QImage _icon;
+	Ui::SettingsButton *_header = nullptr;
+	Ui::FlatLabel *_meta = nullptr;
+	Ui::FlatLabel *_status = nullptr;
+	Ui::FlatLabel *_description = nullptr;
+	Ui::IconButton *_settings = nullptr;
+	Ui::IconButton *_folder = nullptr;
+	Ui::IconButton *_remove = nullptr;
+	Ui::VerticalLayout *_settingsContent = nullptr;
+	bool _settingsShown = false;
+
+};
+
+PluginCard::PluginCard(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller,
+	not_null<Plugins::Host*> host,
+	Plugins::PluginInfo info)
+: Ui::RpWidget(parent)
+, _controller(controller)
+, _host(host)
+, _info(std::move(info))
+, _icon(LoadIcon(_info)) {
+	const auto id = _info.id;
+
+	_header = Ui::CreateChild<Ui::SettingsButton>(
+		this,
+		rpl::single(TitleLabel(_info)),
+		st::settingsButtonNoIcon);
+	_header->toggleOn(EnabledValue(_host, id));
+	_header->toggledValue(
+	) | rpl::filter([=](bool enabled) {
+		return (Lookup(id).enabled != enabled);
+	}) | rpl::on_next([=](bool enabled) {
+		_host->setEnabled(id, enabled);
+	}, lifetime());
+
+	_meta = Ui::CreateChild<Ui::FlatLabel>(
+		this,
+		rpl::single(MetaLabel(_info)),
+		st::settingsPluginsMeta);
+	_status = Ui::CreateChild<Ui::FlatLabel>(
+		this,
+		StatusValue(_host, id),
+		st::settingsPluginsMeta);
+	_description = Ui::CreateChild<Ui::FlatLabel>(
+		this,
+		rpl::single(_info.manifest.description),
+		st::settingsPluginsDescription);
+
+	_settings = Ui::CreateChild<Ui::IconButton>(
+		this,
+		st::settingsPluginsAction);
+	_settings->setClickedCallback([=] { toggleSettings(); });
+	_folder = Ui::CreateChild<Ui::IconButton>(
+		this,
+		st::settingsPluginsActionFolder);
+	_folder->setClickedCallback([=] {
+		File::Launch(QDir(_info.folder).absolutePath());
 	});
-	if (toggle) {
-		toggle->toggledValue(
-		) | rpl::filter([=](bool enabled) {
-			return (Lookup(id).enabled != enabled);
-		}) | rpl::on_next([=](bool enabled) {
-			host->setEnabled(id, enabled);
-		}, builder.container()->lifetime());
-	}
-	builder.addDividerText(StatusValue(host, id));
-	if (!info.manifest.description.isEmpty()) {
-		builder.addDividerText(rpl::single(info.manifest.description));
-	}
-	if (!info.manifest.homepage.isEmpty()) {
-		const auto url = info.manifest.homepage;
-		builder.addButton({
-			.id = u"plugins/"_q + id + u"/homepage"_q,
-			.title = rpl::single(url),
-			.st = &st::settingsButtonNoIcon,
-			.onClick = [=] {
-				File::OpenUrl(url);
+	_remove = Ui::CreateChild<Ui::IconButton>(
+		this,
+		st::settingsPluginsActionRemove);
+	_remove->setClickedCallback([=] {
+		const auto id = _info.id;
+		const auto folder = _info.folder;
+		_controller->show(Ui::MakeConfirmBox({
+			.text = tr::lng_settings_plugins_remove_sure(tr::now),
+			.confirmed = [=] {
+				QDir(folder).removeRecursively();
+				_host->setEnabled(id, false);
+				_host->rescanNow();
 			},
-			.keywords = { id, u"homepage"_q, u"link"_q },
-		});
-	}
+			.confirmText = tr::lng_settings_plugins_remove(),
+		}));
+	});
 
-	builder.scope([&] {
-	for (const auto &setting : info.manifest.settings) {
-		const auto key = setting.key;
+	createSettings();
+}
+
+void PluginCard::createSettings() {
+	const auto id = _info.id;
+	auto hasSettings = false;
+	for (const auto &setting : _info.manifest.settings) {
+		if (setting.type == Plugins::SettingType::Switch) {
+			hasSettings = true;
+			break;
+		}
+	}
+	if (!hasSettings) {
+		return;
+	}
+	_settingsContent = Ui::CreateChild<Ui::VerticalLayout>(this);
+	_settingsContent->setVisible(false);
+	for (const auto &setting : _info.manifest.settings) {
 		if (setting.type != Plugins::SettingType::Switch) {
-			builder.addButton({
-				.id = u"plugins/"_q + id + u"/"_q + key,
-				.title = rpl::single(setting.title),
-				.st = &st::settingsButtonNoIcon,
-				.label = rpl::single(SettingValue(host, id, setting)),
-				.keywords = { id, key },
-			});
 			continue;
 		}
-		const auto row = builder.addButton({
-			.id = u"plugins/"_q + id + u"/"_q + key,
-			.title = rpl::single(setting.title),
-			.st = &st::settingsButtonNoIcon,
-			.toggled = SwitchValue(host, id, key),
-			.keywords = { id, key },
-		});
-		if (row) {
-			row->toggledValue(
-			) | rpl::filter([=](bool checked) {
-				return (host->settings(id).value(key).toBool() != checked);
-			}) | rpl::on_next([=](bool checked) {
-				host->setSetting(id, key, checked);
-			}, builder.container()->lifetime());
-		}
+		const auto key = setting.key;
+		const auto row = _settingsContent->add(
+			object_ptr<Ui::SettingsButton>(
+				_settingsContent,
+				rpl::single(setting.title),
+				st::settingsButtonNoIcon));
+		row->toggleOn(SwitchValue(_host, id, key));
+		row->toggledValue(
+		) | rpl::filter([=](bool checked) {
+			return (_host->settings(id).value(key).toBool() != checked);
+		}) | rpl::on_next([=](bool checked) {
+			_host->setSetting(id, key, checked);
+		}, _settingsContent->lifetime());
 	}
-	}, EnabledValue(host, id));
+}
+
+void PluginCard::toggleSettings() {
+	_settingsShown = !_settingsShown;
+	if (_settingsContent) {
+		_settingsContent->setVisible(_settingsShown);
+	}
+	resizeToWidth(width());
+	update();
+}
+
+int PluginCard::resizeGetHeight(int newWidth) {
+	const auto padding = st::settingsPluginsCardPadding;
+	const auto inner = newWidth - padding.left() - padding.right();
+	const auto iconSize = st::settingsPluginsIconSize;
+	const auto headerLeft = padding.left() + iconSize + st::settingsPluginsNameSkip;
+	const auto headerWidth = std::max(inner - iconSize - st::settingsPluginsNameSkip, 1);
+
+	_header->resizeToWidth(headerWidth);
+	_header->moveToLeft(headerLeft, padding.top());
+
+	auto y = padding.top() + std::max(iconSize, _header->height())
+		+ st::settingsPluginsNameSkip;
+	_meta->resizeToWidth(inner);
+	_meta->moveToLeft(padding.left(), y);
+	y += _meta->height() + st::settingsPluginsMetaSkip;
+
+	_status->resizeToWidth(inner);
+	_status->moveToLeft(padding.left(), y);
+	y += _status->height() + st::settingsPluginsDescriptionSkip;
+
+	if (!_info.manifest.description.isEmpty()) {
+		_description->resizeToWidth(inner);
+		_description->moveToLeft(padding.left(), y);
+		y += _description->height() + st::settingsPluginsDescriptionSkip;
+	}
+
+	const auto actionSize = _settings->height();
+	_settings->moveToLeft(padding.left(), y);
+	_folder->moveToLeft(padding.left() + actionSize, y);
+	_remove->moveToLeft(newWidth - padding.right() - actionSize, y);
+	y += actionSize + st::settingsPluginsActionsSkip;
+
+	if (_settingsContent && _settingsShown) {
+		_settingsContent->resizeToWidth(inner);
+		_settingsContent->moveToLeft(padding.left(), y);
+		y += _settingsContent->height();
+	}
+
+	return y + padding.bottom();
+}
+
+void PluginCard::paintEvent(QPaintEvent *e) {
+	auto p = QPainter(this);
+	auto hq = PainterHighQualityEnabler(p);
+	const auto radius = st::settingsPluginsCardRadius;
+	p.setPen(Qt::NoPen);
+	p.setBrush(st::settingsPluginsCardBg);
+	p.drawRoundedRect(rect(), radius, radius);
+
+	if (_icon.isNull()) {
+		return;
+	}
+	const auto padding = st::settingsPluginsCardPadding;
+	const auto size = st::settingsPluginsIconSize;
+	auto path = QPainterPath();
+	path.addRoundedRect(
+		QRectF(padding.left(), padding.top(), size, size),
+		st::settingsPluginsIconRadius,
+		st::settingsPluginsIconRadius);
+	p.setClipPath(path);
+	p.drawImage(
+		QRect(padding.left(), padding.top(), size, size),
+		_icon);
+	p.setClipping(false);
 }
 
 void BuildPluginsContent(SectionBuilder &builder) {
 	const auto host = Host();
-	builder.addDividerText(rpl::single(
-		tr::lng_settings_plugins_about(tr::now)));
 	if (!host) {
 		return;
 	}
+	builder.addDividerText(rpl::single(
+		tr::lng_settings_plugins_about(tr::now)));
+
+	const auto engine = builder.addButton({
+		.id = u"plugins/engine"_q,
+		.title = tr::lng_settings_plugins_engine(),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(
+			host->engineEnabled()
+		) | rpl::then(
+			host->changed() | rpl::map([=] {
+				return host->engineEnabled();
+			})
+		),
+		.keywords = { u"plugins"_q, u"engine"_q, u"lua"_q },
+	});
+	if (engine) {
+		engine->toggledValue(
+		) | rpl::filter([=](bool enabled) {
+			return (host->engineEnabled() != enabled);
+		}) | rpl::on_next([=](bool enabled) {
+			host->setEngineEnabled(enabled);
+		}, builder.container()->lifetime());
+	}
+
 	builder.addButton({
 		.id = u"plugins/folder"_q,
 		.title = tr::lng_settings_plugins_folder(),
@@ -226,10 +397,22 @@ void BuildPluginsContent(SectionBuilder &builder) {
 		return;
 	}
 	for (const auto &info : list) {
-		builder.addSkip();
-		BuildPluginRows(builder, host, info);
+		const auto id = info.id;
+		const auto title = TitleLabel(info);
+		builder.add([=](const WidgetContext &ctx) {
+			return SectionBuilder::WidgetToAdd{
+				.widget = object_ptr<Ui::RpWidget>(
+					new PluginCard(ctx.container, ctx.controller, host, info)),
+				.margin = QMargins(0, 0, 0, st::settingsPluginsCardSkip),
+			};
+		}, [=] {
+			return SearchEntry{
+				.id = u"plugins/"_q + id,
+				.title = title,
+				.keywords = { u"plugins"_q, id, u"lua"_q },
+			};
+		});
 	}
-	builder.addSkip();
 }
 
 class PluginsPage : public Section<PluginsPage> {

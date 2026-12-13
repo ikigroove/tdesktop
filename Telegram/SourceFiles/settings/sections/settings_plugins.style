@@ -1,0 +1,45 @@
+using "ui/widgets/widgets.style";
+
+settingsPluginsName: FlatLabel(defaultFlatLabel) {
+	textFg: windowFgActive;
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px semibold);
+	}
+}
+
+settingsPluginsMeta: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(13px);
+	}
+}
+
+settingsPluginsDescription: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(13px);
+	}
+}
+
+settingsPluginsAction: IconButton(defaultIconButton) {
+	icon: icon{{ "menu/settings", windowSubTextFg }};
+}
+
+settingsPluginsActionFolder: IconButton(defaultIconButton) {
+	icon: icon{{ "menu/show_in_folder", windowSubTextFg }};
+}
+
+settingsPluginsActionRemove: IconButton(defaultIconButton) {
+	icon: icon{{ "menu/delete", windowSubTextFg }};
+}
+
+settingsPluginsCardBg: windowBgOver;
+settingsPluginsCardRadius: 10px;
+settingsPluginsCardPadding: margins(14px, 12px, 14px, 12px);
+settingsPluginsIconSize: 42px;
+settingsPluginsIconRadius: 8px;
+settingsPluginsNameSkip: 8px;
+settingsPluginsMetaSkip: 2px;
+settingsPluginsDescriptionSkip: 8px;
+settingsPluginsActionsSkip: 6px;
+settingsPluginsCardSkip: 10px;

@@ -39,6 +39,7 @@ set(style_files
     boxes/keys_legend.style
     info/community_requests/info_community_requests_widget.style
     settings/sections/settings_notifications.style
+    settings/sections/settings_plugins.style
     ui/boxes/calendar_box.style
     ui/boxes/choose_date_time.style
     ui/boxes/collectible_info_box.style
