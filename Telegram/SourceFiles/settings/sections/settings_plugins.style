@@ -39,6 +39,12 @@ settingsPluginsActionRemove: IconButton(defaultIconButton) {
 	icon: icon{{ "menu/delete", windowSubTextFg }};
 }
 
+settingsPluginsActionExport: IconButton(defaultIconButton) {
+	width: 34px;
+	height: 34px;
+	icon: icon{{ "menu/share", windowSubTextFg }};
+}
+
 settingsPluginsIconBg: windowBgRipple;
 
 settingsPluginsCardBg: windowBg;

@@ -17,6 +17,8 @@ PRIVATE
     plugins/plugin_events.h
     plugins/plugin_host.cpp
     plugins/plugin_host.h
+    plugins/plugin_install.cpp
+    plugins/plugin_install.h
     plugins/plugin_lua.cpp
     plugins/plugin_lua.h
     plugins/plugin_manifest.cpp

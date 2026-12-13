@@ -23,6 +23,11 @@ seams are documented in `REFERENCE.md`.
 beside the executable, or the per-user application data directory. The engine
 does not create `config.json`; create it to enable a plugin.
 
+A plugin is distributed as a `.plugin` archive, which is a zip of that folder:
+`plugin.json` and `main.lua` at the archive root, or inside one wrapping
+folder. Install it from the Plugins page, or unpack it into `plugins/`
+yourself and add the id to `config.json`.
+
 ## Manifest
 
 ```json

@@ -166,6 +166,7 @@ void Host::rescan() {
 		_entries.push_back(std::move(entry));
 	}
 	_changed.fire({});
+	_listChanged.fire({});
 }
 
 void Host::loadPlugin(Entry &entry) {
@@ -483,6 +484,10 @@ bool Host::setSetting(
 
 rpl::producer<> Host::changed() const {
 	return _changed.events();
+}
+
+rpl::producer<> Host::listChanged() const {
+	return _listChanged.events();
 }
 
 } // namespace Plugins

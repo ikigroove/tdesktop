@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/file_utilities.h"
 #include "lang/lang_keys.h"
 #include "plugins/plugin_host.h"
+#include "plugins/plugin_install.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
@@ -145,6 +146,78 @@ using namespace Builder;
 	return QImage(info.folder + u"/"_q + info.manifest.icon);
 }
 
+[[nodiscard]] bool &EnableAfterInstall() {
+	static auto result = false;
+	return result;
+}
+
+void InstallPluginArchive(
+		not_null<Window::SessionController*> controller,
+		not_null<Plugins::Host*> host,
+		const QString &path) {
+	const auto inspect = Plugins::InspectArchive(path, host->root());
+	if (!inspect.ok()) {
+		controller->show(Ui::MakeInformBox(
+			tr::lng_settings_plugins_install_failed(
+				tr::now,
+				lt_error,
+				inspect.error)));
+		return;
+	}
+	const auto install = [=](bool replace) {
+		const auto result = Plugins::InstallArchive(
+			path,
+			host->root(),
+			replace);
+		if (!result.ok()) {
+			controller->show(Ui::MakeInformBox(
+				tr::lng_settings_plugins_install_failed(
+					tr::now,
+					lt_error,
+					result.error)));
+			return;
+		}
+		host->rescanNow();
+		if (EnableAfterInstall()) {
+			host->setEnabled(result.id, true);
+		}
+		controller->showToast(tr::lng_settings_plugins_install_done(
+			tr::now,
+			lt_name,
+			result.name.isEmpty() ? result.id : result.name));
+	};
+	if (inspect.exists) {
+		controller->show(Ui::MakeConfirmBox({
+			.text = tr::lng_settings_plugins_install_replace(
+				tr::now,
+				lt_name,
+				inspect.name.isEmpty() ? inspect.id : inspect.name),
+			.confirmed = [=](Fn<void()> close) {
+				install(true);
+				close();
+			},
+			.confirmText = tr::lng_settings_plugins_install_replace_confirm(),
+		}));
+	} else {
+		install(false);
+	}
+}
+
+void ChoosePluginArchive(
+		not_null<Window::SessionController*> controller,
+		not_null<Plugins::Host*> host,
+		QWidget *parent) {
+	FileDialog::GetOpenPath(
+		parent,
+		tr::lng_settings_plugins_install(tr::now),
+		tr::lng_settings_plugins_install_filter(tr::now),
+		[=](FileDialog::OpenResult &&result) {
+			if (!result.paths.isEmpty()) {
+				InstallPluginArchive(controller, host, result.paths.front());
+			}
+		});
+}
+
 class PluginCard final : public Ui::RpWidget {
 public:
 	PluginCard(
@@ -170,6 +243,7 @@ private:
 	Ui::FlatLabel *_description = nullptr;
 	Ui::IconButton *_settings = nullptr;
 	Ui::IconButton *_folder = nullptr;
+	Ui::IconButton *_export = nullptr;
 	Ui::IconButton *_remove = nullptr;
 	Ui::VerticalLayout *_settingsContent = nullptr;
 	bool _settingsShown = false;
@@ -227,6 +301,31 @@ PluginCard::PluginCard(
 	_folder->setClickedCallback([=] {
 		File::Launch(QDir(_info.folder).absolutePath());
 	});
+	_export = Ui::CreateChild<Ui::IconButton>(
+		this,
+		st::settingsPluginsActionExport);
+	_export->setClickedCallback([=] {
+		const auto folder = _info.folder;
+		const auto id = _info.id;
+		FileDialog::GetWritePath(
+			this,
+			tr::lng_settings_plugins_export(tr::now),
+			tr::lng_settings_plugins_export_filter(tr::now),
+			id + u".plugin"_q,
+			[=](QString &&path) {
+				auto error = QString();
+				if (!Plugins::ExportPlugin(folder, path, &error)) {
+					_controller->show(Ui::MakeInformBox(
+						tr::lng_settings_plugins_export_failed(
+							tr::now,
+							lt_error,
+							error)));
+					return;
+				}
+				_controller->showToast(
+					tr::lng_settings_plugins_export_done(tr::now));
+			});
+	});
 	_remove = Ui::CreateChild<Ui::IconButton>(
 		this,
 		st::settingsPluginsActionRemove);
@@ -235,17 +334,17 @@ PluginCard::PluginCard(
 		const auto folder = _info.folder;
 		_controller->show(Ui::MakeConfirmBox({
 			.text = tr::lng_settings_plugins_remove_sure(tr::now),
-			.confirmed = [=] {
+			.confirmed = [=](Fn<void()> close) {
 				QDir(folder).removeRecursively();
 				_host->setEnabled(id, false);
 				_host->rescanNow();
+				close();
 			},
 			.confirmText = tr::lng_settings_plugins_remove(),
 		}));
 	});
 
 	createSettings();
-	LOG(("Plugins card created: %1.").arg(_info.id));
 }
 
 void PluginCard::createSettings() {
@@ -320,6 +419,7 @@ int PluginCard::resizeGetHeight(int newWidth) {
 	const auto actionSize = _settings->height();
 	_settings->moveToLeft(padding.left(), y);
 	_folder->moveToLeft(padding.left() + actionSize, y);
+	_export->moveToLeft(padding.left() + actionSize * 2, y);
 	_remove->moveToLeft(newWidth - padding.right() - actionSize, y);
 	y += actionSize + st::settingsPluginsActionsSkip;
 
@@ -330,8 +430,6 @@ int PluginCard::resizeGetHeight(int newWidth) {
 	}
 
 	const auto result = y + padding.bottom();
-	LOG(("Plugins card %1: width %2 height %3.").arg(
-		_info.id).arg(newWidth).arg(result));
 	return result;
 }
 
@@ -405,6 +503,32 @@ void BuildPluginsContent(SectionBuilder &builder) {
 		}, builder.container()->lifetime());
 	}
 
+	const auto controller = builder.controller();
+	const auto container = builder.container();
+	builder.addButton({
+		.id = u"plugins/install"_q,
+		.title = tr::lng_settings_plugins_install(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [=] {
+			ChoosePluginArchive(controller, host, container);
+		},
+		.keywords = { u"plugins"_q, u"install"_q, u"lua"_q },
+	});
+
+	const auto enableAfter = builder.addButton({
+		.id = u"plugins/enable_after_install"_q,
+		.title = tr::lng_settings_plugins_install_enable(),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(EnableAfterInstall()),
+		.keywords = { u"plugins"_q, u"install"_q, u"enable"_q },
+	});
+	if (enableAfter) {
+		enableAfter->toggledValue(
+		) | rpl::on_next([=](bool enabled) {
+			EnableAfterInstall() = enabled;
+		}, enableAfter->lifetime());
+	}
+
 	builder.addButton({
 		.id = u"plugins/folder"_q,
 		.title = tr::lng_settings_plugins_folder(),
@@ -416,7 +540,6 @@ void BuildPluginsContent(SectionBuilder &builder) {
 	});
 
 	const auto list = host->list();
-	LOG(("Plugins page: %1 plugin(s) listed.").arg(list.size()));
 	if (list.empty()) {
 		builder.addDividerText(rpl::single(
 			tr::lng_settings_plugins_empty(tr::now)));
@@ -428,7 +551,7 @@ void BuildPluginsContent(SectionBuilder &builder) {
 		if (id != list.front().id) {
 			builder.addDivider();
 		}
-		const auto card = builder.add([=](const WidgetContext &ctx) {
+		builder.add([=](const WidgetContext &ctx) {
 			return SectionBuilder::WidgetToAdd{
 				.widget = object_ptr<PluginCard>(
 					ctx.container,
@@ -445,9 +568,6 @@ void BuildPluginsContent(SectionBuilder &builder) {
 				.keywords = { u"plugins"_q, id, u"lua"_q },
 			};
 		});
-		LOG(("Plugins card widget for %1: %2.").arg(
-			id,
-			card ? u"ok"_q : u"null"_q));
 	}
 }
 
@@ -490,6 +610,16 @@ void PluginsPage::setupContent() {
 	build(content, kMeta.build);
 
 	Ui::ResizeFitChild(this, content);
+
+	const auto host = Core::App().plugins();
+	if (host) {
+		host->listChanged(
+		) | rpl::on_next([=] {
+			content->clear();
+			build(content, kMeta.build);
+			content->resizeToWidth(content->width());
+		}, content->lifetime());
+	}
 }
 
 } // namespace

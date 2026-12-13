@@ -64,6 +64,7 @@ public:
 		const QString &key,
 		const QJsonValue &value);
 	[[nodiscard]] rpl::producer<> changed() const;
+	[[nodiscard]] rpl::producer<> listChanged() const;
 
 private:
 	struct Entry {
@@ -97,6 +98,7 @@ private:
 	QStringList _enabled;
 	bool _engine = true;
 	rpl::event_stream<> _changed;
+	rpl::event_stream<> _listChanged;
 	bool _started = false;
 	bool _requestHook = false;
 	bool _updateHook = false;

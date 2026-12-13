@@ -44,13 +44,19 @@ resolving a handful of small hunks.
 
 ## Installing a plugin
 
-1. Put the plugin folder into `plugins/` next to your `tdata` (portable mode) or
-   into the working directory the client reports on the Plugins page.
-2. Open **Settings → Plugins** and enable it.
+Open **Settings → Plugins** and press **Install plugin**, then pick a `.plugin`
+archive (a `.zip` works too). The archive is checked before anything is
+extracted: it must contain `plugin.json`, the manifest must parse, and the
+script it names must be inside. If a plugin with the same id is already
+installed, the client asks whether to replace it.
 
-A plugin folder contains `plugin.json` and `main.lua`; see the
-[author contract][plugin_readme] for the format and the
-[reference][plugin_reference] for the full field table.
+The plugin is not enabled automatically: switch on **Enable after install**
+first if you want that. The same page can **export** an installed plugin back
+into a `.plugin` archive with the share button on its card.
+
+An archive is a plain zip with `plugin.json` and `main.lua` at its root (or
+inside one wrapping folder); see the [author contract][plugin_readme] for the
+manifest format and the [reference][plugin_reference] for the validation rules.
 
 ## Building
 

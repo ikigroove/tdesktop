@@ -26,6 +26,7 @@ itself: every type, method and seam, what it does and what it must not do.
 | `plugin_runtime.h` | Abstract runtime interface. A runtime owns no app state. |
 | `plugin_lua.h/.cpp` | The Lua 5.4 runtime, its sandbox, limits and host operations. |
 | `plugin_host.h/.cpp` | Discovery, `config.json` and `settings.json`, runtimes, counters, hook dispatch. |
+| `plugin_install.h/.cpp` | Reading and writing `.plugin` archives: inspection, install and export. |
 | `plugin_events.h/.cpp` | The only file that knows the Telegram data model: constructor ids, updates, compose. |
 | `plugins_pch.h` | Precompiled header for the `td_plugins` object library. |
 | `examples/ghost/` | Reference plugin for `request.before`. |
@@ -262,19 +263,50 @@ The whole version-bound surface. Nothing else includes the engine.
 - `settings/sections/settings_main.cpp` and
   `settings/sections/settings_plugins.{h,cpp}` — the Plugins page.
 
+## Installing and exporting plugins (`plugin_install.cpp`)
+
+A plugin is distributed as a **`.plugin` archive**, which is a plain zip: the
+manifest `plugin.json` and the script `main.lua` sit at the archive root (or
+inside a single wrapping folder). `.zip` is accepted as well, so an archive can
+be made with any tool; a release build is expected to accept only `.plugin`.
+
+`InspectArchive(path, root)` reads the archive without extracting anything and
+reports the plugin id, its name, and whether that id is already installed.
+`InstallArchive(path, root, replaceExisting)` extracts it. The rules:
+
+- the archive must contain `plugin.json`, and the manifest must parse;
+- the file named by `entry` must exist inside the archive;
+- every path is normalized and rejected if it is absolute, contains `..` or a
+  drive separator, so an archive cannot write outside the plugin folder;
+- symlink entries are ignored, and files outside the plugin's own folder
+  (a wrapping folder or `__MACOSX/` junk) are skipped;
+- extraction goes into `plugins/.installing-<id>` first and is renamed into
+  `plugins/<id>` only on success, so a failed install leaves nothing behind;
+- replacing an existing plugin keeps its `settings.json`.
+
+`ExportPlugin(folder, path, error)` writes the reverse archive. The user's
+`settings.json` is not included, so an exported plugin starts with the
+manifest defaults on the other side.
+
 ## Settings page (`settings_plugins.cpp`)
 
 Built with the standard declarative builder, like every other page:
 
-- `BuildPluginsContent` — the about text, the "Open plugins folder" button and
-  one block per discovered plugin.
-- `BuildPluginRows` — for each plugin: a button whose title is the plugin
-  name and whose toggle enables it, then the status line as a divider text
-  (`v1.0.0 · Active · 2 requests blocked · 3 events` or `Failed: ...`), then
-  the description, then the manifest settings inside a `builder.scope(...)`
-  that follows the enable toggle, so a disabled plugin hides its settings.
+- `BuildPluginsContent` — the about text, the master engine switch, the
+  "Install plugin" button, the "Enable after install" switch and the
+  "Open plugins folder" button, then one card per discovered plugin.
+- `PluginCard` — a custom `Ui::RpWidget` per plugin: the icon from the
+  manifest (or a letter placeholder), the plugin name with the enable toggle,
+  `version · author`, the status line (`Active · 2 requests blocked · 3 events`
+  or `Failed: ...`), the description, and a row of actions: its own settings,
+  open folder, export and remove. The card is added with
+  `style::al_justify`, because `Ui::VerticalLayout` only stretches widgets
+  added that way; the rest keep a zero natural width and stay invisible.
 - `Switch` settings are editable; `Text`, `Choice` and `Number` are shown
   read-only with their current value.
+- Installing asks for an archive, inspects it, asks for confirmation when the
+  id is already installed, and enables the plugin only when the
+  "Enable after install" switch is on.
 - All strings come from `lang.strings` (`lng_settings_plugins*`), so the page
   is translated like the rest of the settings.
 
@@ -302,8 +334,10 @@ Built with the standard declarative builder, like every other page:
 
 ## Current limits
 
-- A plugin is a directory. Installing an archive and a third-party catalog are
-  not implemented.
+- Plugins are distributed as `.plugin` archives and installed from the Plugins
+  page. A third-party catalog and installing from a URL are not implemented.
+- An archive is not signed or verified in any way: installing one is trusting
+  its author, exactly as running the script is.
 - Only `switch` settings are editable on the page.
 - `message_deleted` carries the text only for messages the client had loaded;
   a message that was never received is reported without text.
