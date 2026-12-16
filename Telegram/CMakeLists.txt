@@ -85,6 +85,7 @@ include(cmake/test_speech_model_rules.cmake)
 include(cmake/test_text_contracts.cmake)
 include(cmake/test_wallet_card_tint.cmake)
 include(cmake/test_wallet_phrase_shares.cmake)
+include(cmake/test_plugins.cmake)
 
 set_target_properties(Telegram PROPERTIES AUTOMOC ON)
 
@@ -1939,6 +1940,8 @@ PRIVATE
     payments/payments_non_panel_process.h
     payments/payments_reaction_process.cpp
     payments/payments_reaction_process.h
+    plugins/plugin_events.cpp
+    plugins/plugin_events.h
     platform/linux/file_utilities_linux.cpp
     platform/linux/file_utilities_linux.h
     platform/linux/launcher_linux.cpp

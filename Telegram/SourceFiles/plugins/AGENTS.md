@@ -34,7 +34,19 @@ behaves exactly like upstream.
   updates into events, answers `deletion.keep` per message and applies the
   compose hook. Deletions are captured in `Data::Session` before the items are
   destroyed, so the event carries the message text. Everything it cannot name
-  is ignored.
+  is ignored. It is compiled into the app target, not into `td_plugins`,
+  because it needs `HistoryItem`; the engine itself stays free of app types.
+
+The engine is covered by `test_plugins` (`cmake/test_plugins.cmake`), which
+builds and runs without the application:
+
+```
+cmake --build out --config Debug --target test_plugins
+out\test_plugins\Debug\test_plugins.exe
+```
+
+Add a check there for every engine or Lua API change; the app build never
+depends on it.
 
 `docs/REFERENCE.md` documents every type, method and seam of the engine, and
 `docs/README.md` is the plugin author's contract.

@@ -27,7 +27,7 @@ itself: every type, method and seam, what it does and what it must not do.
 | `plugin_lua.h/.cpp` | The Lua 5.4 runtime, its sandbox, limits and host operations. |
 | `plugin_host.h/.cpp` | Discovery, `config.json` and `settings.json`, runtimes, counters, hook dispatch. |
 | `plugin_install.h/.cpp` | Reading and writing `.plugin` archives: inspection, install and export. |
-| `plugin_events.h/.cpp` | The only file that knows the Telegram data model: constructor ids, updates, compose. |
+| `plugin_events.h/.cpp` | The only file that knows the Telegram data model: constructor ids, updates, compose. It is compiled into the app, not into the engine, because it needs `HistoryItem`. |
 | `plugins_pch.h` | Precompiled header for the `td_plugins` object library. |
 | `examples/ghost/` | Reference plugin for `request.before`. |
 | `examples/commands/` | Reference plugin for `compose.before`, `update.incoming` and file operations. |
@@ -316,10 +316,43 @@ Built with the standard declarative builder, like every other page:
   `Telegram/ThirdParty/lua`, warnings off, linked as
   `desktop-app::lib_lua`.
 - `Telegram/cmake/td_plugins.cmake` — `td_plugins` OBJECT with its own PCH,
-  linked into the main target and to `td_scheme`, `lib_base`, `lib_ui` and
-  `lib_lua`.
-- `Telegram/CMakeLists.txt` — includes both cmake files and lists
-  `settings/sections/settings_plugins.{cpp,h}`.
+  linked into the main target and to `lib_base` and `lib_lua` only. The engine
+  deliberately has no dependency on the app, the UI or the generated scheme,
+  so it can be linked into a test executable.
+- `Telegram/CMakeLists.txt` — includes the cmake files, lists
+  `settings/sections/settings_plugins.{cpp,h}` and compiles
+  `plugins/plugin_events.{cpp,h}` as part of the app: the bridge needs
+  `HistoryItem`, which lives in the app, not in a library.
+- `Telegram/cmake/test_plugins.cmake` — the `test_plugins` executable, built on
+  demand only:
+
+  ```
+  cmake --build out --config Debug --target test_plugins
+  out\test_plugins\Debug\test_plugins.exe
+  ```
+
+  It compiles the engine and one test file and links a small console binary, so
+  a change to the engine or to the Lua API is verified in minutes instead of a
+  full application build. The app build never depends on it.
+
+## Tests
+
+`tests/test_plugins.cpp` covers, without an application, a session or a UI:
+
+- manifest validation: an unknown hook, an unsafe `entry` or `icon`, a wrong
+  `api` version, setting types and defaults;
+- discovery: folders without `plugin.json` are not plugins, plugins start
+  disabled, enabling loads the runtime, the engine switch loads nothing;
+- hooks: `on_request` dropping and allowing, `on_compose` rewriting and
+  cancelling, `on_deleted` keeping a message — and that a hook declared in the
+  manifest but absent from the script never fires;
+- file operations: `append_file`/`read_file` round-trip with UTF-8 text, which
+  is the regression test for the argument order bug;
+- the sandbox: `io`, `os` and `require` are not reachable;
+- limits: five failures disable the runtime and report the error text, and an
+  endless loop is stopped by the instruction budget;
+- archives: export, inspect, install elsewhere, and rejecting a file that is
+  not an archive.
 
 ## Debugging
 

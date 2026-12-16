@@ -210,22 +210,23 @@ that needs the new name.
 ## Current limits
 
 - A plugin is a directory that the Plugins page lists, enables and configures.
-  Installing a zip archive and a third-party catalog are the next step; until
-  then `config.json` is written by that page and `settings.json` by its
-  switches.
+  It is distributed as a `.plugin` archive (a zip with `plugin.json` at the
+  root) and installed from that page; a `.zip` is accepted as well for now.
+  A third-party catalog and installing from a URL are the next step.
 - A blocked request is completed locally with `CLIENT_REQUEST_FILTERED`
   through the normal error path, so the client cleans its own state exactly as
   after a network error and no request is sent. A hidden read receipt still
   clears the local unread state.
 - `text`, `choice` and `number` settings are shown read-only on the page; only
   `switch` is editable there. Editing the others means editing `settings.json`.
-- There are no host operations yet: a plugin cannot read a message, send a
-  file or show a dialog. The request, update and compose hooks are the full
-  surface.
+- A plugin cannot read a chat, send a message or show a dialog: the host
+  operations are limited to its own files (`write_file`, `append_file`,
+  `read_file`). The request, update, compose and deletion hooks are the full
+  event surface.
 - The update hook observes events that arrive through `Updates::feedUpdate`.
   Updates inside a channel difference are applied elsewhere and will be added
   with the first plugin that needs them.
-- `message_deleted` and `message_edited` carry ids only. The text of a deleted
-  message is not handed to a plugin yet, because the event is built before the
-  session applies the update and the engine deliberately receives no session
-  objects.
+- `message_deleted` carries the text only for messages the client had loaded;
+  a message that was never received is reported without text.
+- A kept-deleted message survives until the app is restarted: it is not written
+  to the local storage yet, so after a restart it is gone as usual.

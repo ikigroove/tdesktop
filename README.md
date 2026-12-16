@@ -69,6 +69,14 @@ The build is the same as upstream:
 The plugin engine needs no extra dependencies: Lua is built from
 `Telegram/ThirdParty/lua` as a static library.
 
+The engine has its own test target, which builds and runs without the
+application:
+
+```
+cmake --build out --config Debug --target test_plugins
+out\test_plugins\Debug\test_plugins.exe
+```
+
 ## Branches
 
 - `plugins` — the plugin engine work described above;

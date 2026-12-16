@@ -13,8 +13,6 @@ target_precompile_headers(td_plugins PRIVATE ${src_loc}/plugins/plugins_pch.h)
 nice_target_sources(td_plugins ${src_loc}
 PRIVATE
     plugins/plugin_api.h
-    plugins/plugin_events.cpp
-    plugins/plugin_events.h
     plugins/plugin_host.cpp
     plugins/plugin_host.h
     plugins/plugin_install.cpp
@@ -34,8 +32,6 @@ PUBLIC
 
 target_link_libraries(td_plugins
 PUBLIC
-    tdesktop::td_scheme
     desktop-app::lib_base
-    desktop-app::lib_ui
     desktop-app::lib_lua
 )
