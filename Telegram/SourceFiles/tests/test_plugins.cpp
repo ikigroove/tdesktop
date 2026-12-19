@@ -145,6 +145,8 @@ void TestHooks() {
 				return false
 			elseif event.text == "rewrite" then
 				return "rewritten"
+			elseif event.text == "context" then
+				return event.chat_type .. ":" .. event.peer
 			end
 		end
 		function on_request(event)
@@ -164,6 +166,8 @@ void TestHooks() {
 	Check(host.setEnabled(u"hooks"_q, true), "hooks plugin is enabled");
 
 	auto event = Plugins::ComposeEvent();
+	event.chat.peer = 42;
+	event.chat.type = Plugins::ChatType::Group;
 	event.text = u"keep"_q;
 	Check(!host.compose(event).changed, "compose keeps the text by default");
 	event.text = u"rewrite"_q;
@@ -171,6 +175,10 @@ void TestHooks() {
 		"compose can rewrite the text");
 	event.text = u"cancel"_q;
 	Check(host.compose(event).cancelled, "compose can cancel sending");
+	event.text = u"context"_q;
+	Check(
+		host.compose(event).text == u"group:42"_q,
+		"compose receives the chat type and the peer");
 
 	auto request = Plugins::RequestEvent();
 	request.method = u"messages.readHistory"_q;

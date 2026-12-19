@@ -124,10 +124,11 @@ Declared as `update.incoming`. Optional `function on_update(event)`.
 `event` has `account`, `type` and `data`. Types:
 
 - `message_deleted`: `data.items` is an array of
-  `{ peer, id, date, text }`, one entry per removed message, filled while the
-  message is still readable. A message the client never received has an empty
-  `text`.
-- `message_edited`: `data.peer` (string) and `data.id` (number).
+  `{ peer, id, date, text, chat_type }`, one entry per removed message, filled
+  while the message is still readable. A message the client never received has
+  an empty `text`.
+- `message_edited`: `data.peer` (string), `data.id` (number) and, when the peer
+  is loaded, `data.chat_type`.
 
 Deletions are observed in `Data::Session` right before the items are
 destroyed, so a plugin that keeps a local store can still see the message
@@ -137,10 +138,24 @@ being removed. There is no way to block an update from a plugin.
 
 Declared as `compose.before`. Optional `function on_compose(event)`.
 
-`event` has `account` and `text`. Return a string to replace the text, `false`
-to cancel sending, or nothing to keep the message. The hook runs on the field's
-own send path in both chat screens, before the text becomes a message, so a
-cancelled message is never sent and the field is cleared.
+`event` has `account`, `peer` (a string, because a 64-bit id does not fit a Lua
+number), `chat_type` (`"user"`, `"group"`, `"channel"` or `"saved"`), `bot` and
+`text`. Return a string to replace the text, `false` to cancel sending, or
+nothing to keep the message. The hook runs on the field's own send path in both
+chat screens, before the text becomes a message, so a cancelled message is
+never sent and the field is cleared.
+
+Use `chat_type` to act per chat, for example to skip groups or to treat the
+saved messages chat differently:
+
+```lua
+function on_compose(event)
+	if event.chat_type == "group" then
+		return nil
+	end
+	return "sent from a private chat"
+end
+```
 
 ### `deletion.keep`
 

@@ -560,9 +560,15 @@ ComposeEvent LuaRuntime::compose(ComposeEvent event) {
 		lua_settop(_state, base);
 		return event;
 	}
-	lua_createtable(_state, 0, 2);
+	lua_createtable(_state, 0, 5);
 	lua_pushinteger(_state, event.account);
 	lua_setfield(_state, -2, "account");
+	PushString(_state, QString::number(qulonglong(event.chat.peer)));
+	lua_setfield(_state, -2, "peer");
+	PushString(_state, ChatTypeName(event.chat.type));
+	lua_setfield(_state, -2, "chat_type");
+	lua_pushboolean(_state, event.chat.bot);
+	lua_setfield(_state, -2, "bot");
 	PushString(_state, event.text);
 	lua_setfield(_state, -2, "text");
 	if (lua_pcall(_state, 1, 1, base + 1) != LUA_OK) {

@@ -6195,9 +6195,10 @@ void HistoryWidget::sendTextWithTags(
 	if (!options.scheduled) {
 		_cornerButtons.clearReplyReturns();
 	}
-	if (fromField) {
+	if (fromField && _peer) {
 		auto composed = Plugins::ApplyComposeHook(
 			session().account().index(),
+			_peer,
 			textWithTags.text);
 		if (composed.cancelled) {
 			clearFieldText();

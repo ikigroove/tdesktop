@@ -16,6 +16,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 class HistoryItem;
 
+namespace Main {
+class Session;
+} // namespace Main
+
 namespace Plugins {
 
 void ObserveDeleted(
@@ -23,7 +27,9 @@ void ObserveDeleted(
 	const std::vector<not_null<HistoryItem*>> &items);
 
 [[nodiscard]] bool FilterRequest(mtpTypeId type, int account);
-void ObserveUpdate(int account, const MTPUpdate &update);
+void ObserveUpdate(
+	not_null<Main::Session*> session,
+	const MTPUpdate &update);
 [[nodiscard]] bool ShouldKeepDeleted(
 	int account,
 	not_null<HistoryItem*> item);
@@ -52,6 +58,7 @@ void ArchiveDeleted(
 
 [[nodiscard]] ComposeResult ApplyComposeHook(
 	int account,
+	not_null<PeerData*> peer,
 	const QString &text);
 
 } // namespace Plugins

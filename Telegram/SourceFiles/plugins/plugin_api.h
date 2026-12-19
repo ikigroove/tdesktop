@@ -12,6 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
+#include "base/basic_types.h"
+
 #include <vector>
 
 namespace Plugins {
@@ -58,6 +60,28 @@ enum class RequestDecision {
 	Drop,
 };
 
+enum class ChatType {
+	User,
+	Group,
+	Channel,
+	Saved,
+};
+
+[[nodiscard]] inline QString ChatTypeName(ChatType type) {
+	switch (type) {
+	case ChatType::Group: return u"group"_q;
+	case ChatType::Channel: return u"channel"_q;
+	case ChatType::Saved: return u"saved"_q;
+	}
+	return u"user"_q;
+}
+
+struct ChatContext {
+	uint64 peer = 0;
+	ChatType type = ChatType::User;
+	bool bot = false;
+};
+
 struct RequestEvent {
 	int account = -1;
 	QString method;
@@ -71,6 +95,7 @@ struct UpdateEvent {
 
 struct ComposeEvent {
 	int account = -1;
+	ChatContext chat;
 	QString text;
 	bool changed = false;
 	bool cancelled = false;

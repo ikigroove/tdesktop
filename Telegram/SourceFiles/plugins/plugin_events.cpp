@@ -16,8 +16,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QSaveFile>
 
 #include "base/basic_types.h"
+#include "data/data_session.h"
 #include "data/data_types.h"
+#include "history/history.h"
 #include "history/history_item.h"
+#include "main/main_account.h"
+#include "main/main_session.h"
 #include "settings.h"
 #include "plugins/plugin_host.h"
 
@@ -125,15 +129,37 @@ void SaveArchive() {
 	}
 }
 
+[[nodiscard]] Plugins::ChatContext ChatContextOf(not_null<PeerData*> peer) {
+	auto result = Plugins::ChatContext();
+	result.peer = peer->id.value;
+	if (peer->isSelf()) {
+		result.type = Plugins::ChatType::Saved;
+	} else if (peer->isChat() || peer->isMegagroup()) {
+		result.type = Plugins::ChatType::Group;
+	} else if (peer->isChannel()) {
+		result.type = Plugins::ChatType::Channel;
+	} else {
+		result.type = Plugins::ChatType::User;
+		result.bot = peer->isBot();
+	}
+	return result;
+}
+
 void FillEdited(
 		UpdateEvent *event,
+		not_null<Main::Session*> session,
 		const MTPmessage &message) {
-	const auto peer = PeerFromMessage(message);
+	const auto peerId = PeerFromMessage(message);
 	event->type = u"message_edited"_q;
 	event->data.insert(
 		u"peer"_q,
-		QString::number(qulonglong(peer.value)));
+		QString::number(qulonglong(peerId.value)));
 	event->data.insert(u"id"_q, double(IdFromMessage(message).bare));
+	if (const auto peer = session->data().peerLoaded(peerId)) {
+		event->data.insert(
+			u"chat_type"_q,
+			ChatTypeName(ChatContextOf(peer).type));
+	}
 }
 
 } // namespace
@@ -153,19 +179,27 @@ bool FilterRequest(mtpTypeId type, int account) {
 	return host->filterRequest(event);
 }
 
-void ObserveUpdate(int account, const MTPUpdate &update) {
+void ObserveUpdate(
+		not_null<Main::Session*> session,
+		const MTPUpdate &update) {
 	const auto host = Host::Instance();
 	if (!host || !host->hasUpdateHook()) {
 		return;
 	}
 	auto event = UpdateEvent();
-	event.account = account;
+	event.account = session->account().index();
 	switch (update.type()) {
 	case mtpc_updateEditMessage: {
-		FillEdited(&event, update.c_updateEditMessage().vmessage());
+		FillEdited(
+			&event,
+			session,
+			update.c_updateEditMessage().vmessage());
 	} break;
 	case mtpc_updateEditChannelMessage: {
-		FillEdited(&event, update.c_updateEditChannelMessage().vmessage());
+		FillEdited(
+			&event,
+			session,
+			update.c_updateEditChannelMessage().vmessage());
 	} break;
 	default:
 		return;
@@ -191,6 +225,9 @@ void ObserveDeleted(
 		record.insert(u"id"_q, double(id.msg.bare));
 		record.insert(u"date"_q, double(item->date()));
 		record.insert(u"text"_q, item->originalText().text);
+		record.insert(
+			u"chat_type"_q,
+			ChatTypeName(ChatContextOf(item->history()->peer).type));
 		records.append(record);
 	}
 	event.data.insert(u"items"_q, records);
@@ -244,7 +281,10 @@ std::vector<ArchivedDeletion> ArchivedDeletions(int account, PeerId peer) {
 	return result;
 }
 
-ComposeResult ApplyComposeHook(int account, const QString &text) {
+ComposeResult ApplyComposeHook(
+		int account,
+		not_null<PeerData*> peer,
+		const QString &text) {
 	auto result = ComposeResult{ .text = text };
 	const auto host = Host::Instance();
 	if (!host || !host->hasComposeHook()) {
@@ -252,6 +292,7 @@ ComposeResult ApplyComposeHook(int account, const QString &text) {
 	}
 	auto event = ComposeEvent();
 	event.account = account;
+	event.chat = ChatContextOf(peer);
 	event.text = text;
 	event = host->compose(std::move(event));
 	result.text = std::move(event.text);

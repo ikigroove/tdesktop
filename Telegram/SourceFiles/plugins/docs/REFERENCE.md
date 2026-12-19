@@ -42,10 +42,15 @@ itself: every type, method and seam, what it does and what it must not do.
   `homepage`, `screenshots`, `tags`, `api`, `runtime`, `entry`,
   `permissions`, `hooks`, `settings`.
 - `RequestDecision` — `Allow` or `Drop`.
+- `ChatType` — `User`, `Group`, `Channel`, `Saved`, with `ChatTypeName()`
+  mapping it to the strings `"user"`, `"group"`, `"channel"`, `"saved"`.
+- `ChatContext` — `peer` (the id as a number; Lua receives it as a string,
+  because a 64-bit id does not fit a Lua number), `type` and `bot`.
 - `RequestEvent` — `account` (index, `-1` when unknown) and `method`
   (Telegram method name, empty when the constructor is not mapped).
 - `UpdateEvent` — `account`, `type` and `data` (`QJsonObject`).
-- `ComposeEvent` — `account`, `text`, `changed`, `cancelled`.
+- `ComposeEvent` — `account`, `chat` (`ChatContext`), `text`, `changed`,
+  `cancelled`.
 
 ## Manifest (`plugin_manifest.cpp`)
 
@@ -160,7 +165,9 @@ the matching global function.
   allows it.
 - `on_update(event)` → return value ignored.
 - `on_compose(event)` → a string replaces the text, `false` cancels sending,
-  nothing keeps the message.
+  nothing keeps the message. The event carries `peer`, `chat_type` (`"user"`,
+  `"group"`, `"channel"` or `"saved"`) and `bot`, so a plugin can decide per
+  chat instead of globally.
 - `on_deleted(event)` → truthy keeps the message in the chat, marked deleted;
   anything else lets it disappear as usual.
 
@@ -207,19 +214,21 @@ and reported through `error()`.
 
 - `FilterRequest(type, account)` — maps a `mtpTypeId` to a method name and
   asks the host. An unmapped constructor is allowed without touching Lua.
-- `ObserveUpdate(account, update)` — turns `updateEditMessage` and
-  `updateEditChannelMessage` into `message_edited`; deletion updates are not
-  handled here (see below).
+- `ObserveUpdate(session, update)` — turns `updateEditMessage` and
+  `updateEditChannelMessage` into `message_edited`, with `peer`, `id` and, when
+  the peer is loaded, `chat_type`; deletion updates are not handled here (see
+  below).
 - `ObserveDeleted(account, items)` — called by `Data::Session` with the
   messages that are about to be destroyed, while their text is still readable.
   Emits `message_deleted` with `data.items`: an array of
-  `{ peer, id, date, text }`. Messages the client never received cannot be
-  archived, because there is nothing to read.
+  `{ peer, id, date, text, chat_type }`. Messages the client never received
+  cannot be archived, because there is nothing to read.
 - `ShouldKeepDeleted(account, item)` — asked per message right before it would
   be destroyed; returns the plugin's decision. The event is the same
   `message_deleted` shape with a single entry in `data.items`.
-- `ApplyComposeHook(account, text)` — returns `ComposeResult{ text, changed,
-  cancelled }`; a no-op when no plugin wants the hook.
+- `ApplyComposeHook(account, peer, text)` — returns `ComposeResult{ text,
+  changed, cancelled }`; a no-op when no plugin wants the hook. The peer is
+  turned into a `ChatContext` here, so the engine never sees a `PeerData`.
 
 Method names the request filter understands: `account.updateStatus`,
 `messages.readHistory`, `messages.readMentions`, `messages.readReactions`,

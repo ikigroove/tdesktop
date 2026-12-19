@@ -1726,7 +1726,7 @@ void Updates::applyUpdates(
 }
 
 void Updates::feedUpdate(const MTPUpdate &update) {
-	Plugins::ObserveUpdate(_session->account().index(), update);
+	Plugins::ObserveUpdate(_session, update);
 	switch (update.type()) {
 
 	// New messages.
