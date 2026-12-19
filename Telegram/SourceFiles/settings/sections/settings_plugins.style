@@ -8,6 +8,7 @@ settingsPluginsName: FlatLabel(defaultFlatLabel) {
 }
 
 settingsPluginsMeta: FlatLabel(defaultFlatLabel) {
+	minWidth: 1px;
 	textFg: windowSubTextFg;
 	style: TextStyle(defaultTextStyle) {
 		font: font(13px);
@@ -15,6 +16,7 @@ settingsPluginsMeta: FlatLabel(defaultFlatLabel) {
 }
 
 settingsPluginsDescription: FlatLabel(defaultFlatLabel) {
+	minWidth: 1px;
 	textFg: windowSubTextFg;
 	style: TextStyle(defaultTextStyle) {
 		font: font(13px);

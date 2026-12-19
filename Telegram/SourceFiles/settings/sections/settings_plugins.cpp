@@ -14,8 +14,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <algorithm>
 
-#include <crl/crl_on_main.h>
-
 #include "core/application.h"
 #include "core/file_utilities.h"
 #include "lang/lang_keys.h"
@@ -286,10 +284,6 @@ PluginCard::PluginCard(
 		this,
 		rpl::single(_info.manifest.description),
 		st::settingsPluginsDescription);
-	_description->heightValue(
-	) | rpl::on_next([=] {
-		crl::on_main(this, [=] { resizeToWidth(width()); });
-	}, lifetime());
 
 	_settings = Ui::CreateChild<Ui::IconButton>(
 		this,
